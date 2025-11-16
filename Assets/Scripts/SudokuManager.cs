@@ -1,13 +1,22 @@
 // SudokuManager.cs
-using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;   // for WinnerDisplay text
 
 public class SudokuManager : MonoBehaviour
 {
     public GameObject cellPrefab;
     public Transform gridParent;
     public SudokuCell[,] cells = new SudokuCell[9, 9];
+    [SerializeField] private string userNames;
+    [SerializeField] private string comment;
+
+    // NEW: Winner display reference
+    public TMP_Text winnerText;
+
+    // NEW: Player scores
+    private Dictionary<string, int> playerScores = new Dictionary<string, int>();
 
     // SAMPLE puzzle (0 = empty). Provide matching solution.
     int[,] puzzle = new int[9, 9] {
@@ -47,7 +56,6 @@ public class SudokuManager : MonoBehaviour
 
     public void GenerateGrid()
     {
-        // Ensure gridParent uses a GridLayoutGroup with 9 columns
         for (int r = 0; r < 9; r++)
         {
             for (int c = 0; c < 9; c++)
@@ -73,34 +81,106 @@ public class SudokuManager : MonoBehaviour
         }
     }
 
-    // Called by AsudokuiInput when a move is requested
-    // Returns true if placement was correct (matched solution) and cell was editable
+    // Called by AsudokuiInput or TikTokReceiver
     public bool TryPlaceValue(int r, int c, int value)
     {
         if (r < 0 || r > 8 || c < 0 || c > 8) return false;
         var cell = cells[r, c];
         if (!cell.IsEditable) return false;
 
-        // check against solution
         if (solution[r, c] == value)
         {
-            // set final value and lock
             cell.SetValue(value, false);
             return true;
         }
-        else
-        {
-            // optional: you may choose to show error; do not overwrite
-            return false;
-        }
+        return false;
     }
 
-    // Optional quick full-board check
     public bool IsComplete()
     {
         for (int r = 0; r < 9; r++)
             for (int c = 0; c < 9; c++)
                 if (cells[r, c].CurrentValue == 0) return false;
         return true;
+    }
+
+    // ============================================
+    // NEW: TikTok Command Processor (AA3 format)
+    // ============================================
+
+    public void ProcessInput(string username, string msg)
+    {
+        userNames = username;
+        comment = msg;
+
+        msg = msg.ToUpper().Trim();
+
+        if (msg.Length != 3)
+            return;
+
+        char rowChar = msg[0];
+        char colChar = msg[1];
+        char numChar = msg[2];
+
+        if (!char.IsLetter(rowChar) || !char.IsLetter(colChar) || !char.IsDigit(numChar))
+            return;
+
+        int r = rowChar - 'A';
+        int c = colChar - 'A';
+        int val = numChar - '0';
+
+        if (val < 1 || val > 9)
+            return;
+
+        bool correct = TryPlaceValue(r, c, val);
+
+        if (correct)
+        {
+            AddScore(username);
+            UpdateWinnerDisplay();
+        }
+    }
+
+    // ============================================
+    // NEW: Scoring System
+    // ============================================
+
+    private void AddScore(string username)
+    {
+        if (!playerScores.ContainsKey(username))
+            playerScores[username] = 0;
+
+        playerScores[username]++;
+        Debug.Log($"{username} scored! Total = {playerScores[username]}");
+    }
+
+    private string GetWinner()
+    {
+        string winner = "";
+        int best = -1;
+
+        foreach (var p in playerScores)
+        {
+            if (p.Value > best)
+            {
+                best = p.Value;
+                winner = p.Key;
+            }
+        }
+        return winner;
+    }
+
+    // ============================================
+    // NEW: Winner UI Display
+    // ============================================
+
+    private void UpdateWinnerDisplay()
+    {
+        if (winnerText == null) return;
+
+        string winner = GetWinner();
+
+        if (winner != "")
+            winnerText.text = "Top Player: " + winner;
     }
 }

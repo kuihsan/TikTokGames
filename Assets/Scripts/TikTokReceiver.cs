@@ -1,45 +1,58 @@
-// TikTokReceiver.cs
-using System;
+using UnityEngine;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using UnityEngine;
+using System.Threading;
 
 public class TikTokReceiver : MonoBehaviour
 {
-    public int listenPort = 5005;
-    UdpClient client;
-    public AsudokuiInput inputManager;
+    private UdpClient listener;
+    private Thread receiveThread;
+    public int port = 5005;
+
+    public SudokuManager sudokuManager;
+
+    // Simple JSON class for JsonUtility
+    [System.Serializable]
+    public class ChatPayload
+    {
+        public string username;
+        public string comment;
+    }
 
     void Start()
     {
-        client = new UdpClient(listenPort);
-        client.BeginReceive(OnReceive, null);
-        Debug.Log($"Listening for UDP on {listenPort}");
+        listener = new UdpClient(port);
+        receiveThread = new Thread(ReceiveData);
+        receiveThread.IsBackground = true;
+        receiveThread.Start();
+
+        Debug.Log("TikTokReceiver started on port: " + port);
     }
 
-    void OnReceive(IAsyncResult ar)
+    void ReceiveData()
     {
-        try
+        IPEndPoint groupEP = new IPEndPoint(IPAddress.Any, port);
+
+        while (true)
         {
-            IPEndPoint ep = new IPEndPoint(IPAddress.Any, listenPort);
-            byte[] data = client.EndReceive(ar, ref ep);
-            string message = Encoding.UTF8.GetString(data);
-            // Forward to input manager
-            inputManager.ProcessExternalInput(message);
-        }
-        catch (Exception e)
-        {
-            Debug.LogError("UDP receive error: " + e);
-        }
-        finally
-        {
-            client.BeginReceive(OnReceive, null);
+            byte[] data = listener.Receive(ref groupEP);
+            string json = Encoding.UTF8.GetString(data);
+
+            ChatPayload payload = JsonUtility.FromJson<ChatPayload>(json);
+
+            // ENQUEUE to main thread
+            MainThreadDispatcher.Enqueue(() =>
+            {
+                sudokuManager.ProcessInput(payload.username, payload.comment);
+            });
         }
     }
 
-    void OnDestroy()
+
+    void OnApplicationQuit()
     {
-        if (client != null) client.Close();
+        listener?.Close();
+        receiveThread?.Abort();
     }
 }

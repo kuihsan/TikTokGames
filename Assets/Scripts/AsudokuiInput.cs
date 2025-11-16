@@ -18,7 +18,6 @@ public class AsudokuiInput : MonoBehaviour
     public TMP_Text feedbackText;
     public SudokuManager sudokuManager;
     public ScoreManager scoreManager;
-    public WinnerDisplay winnerDisplay;
 
     void Start()
     {
@@ -88,8 +87,6 @@ public class AsudokuiInput : MonoBehaviour
             {
                 // update UI / leaderboard; if top player changed we can pop winner
                 var top = scoreManager.GetTopPlayer();
-                // show winner popup (optional behavior: on each new top)
-                winnerDisplay.UpdatePotentialWinner(meta.username, meta.nickname, meta.profile, top.Value);
             }
         }
         else
