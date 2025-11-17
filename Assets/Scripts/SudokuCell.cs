@@ -1,34 +1,37 @@
-// SudokuCell.cs
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class SudokuCell : MonoBehaviour
 {
     public int row;
     public int col;
-    public TMP_Text numberText;
-    public Button button;
 
-    private int currentValue = 0;
-    private bool isEditable = true;
+    public TextMeshProUGUI valueText;
+    public Image background;
 
-    public bool IsEditable => isEditable;
-    public int CurrentValue => currentValue;
+    public bool IsEditable { get; private set; }
+    public int CurrentValue { get; private set; }
 
     public void SetValue(int value, bool editable)
     {
-        currentValue = value;
-        numberText.text = value == 0 ? "" : value.ToString();
-        isEditable = editable;
-        if (button) button.interactable = editable;
+        CurrentValue = value;
+        IsEditable = editable;
+
+        valueText.text = value == 0 ? "" : value.ToString();
+
+        // Reset background to white
+        background.color = Color.clear;
     }
 
-    // Called when clicked (optional)
-    public void OnCellClicked()
+    public void SetCorrectColor()
     {
-        if (!isEditable) return;
-        currentValue = (currentValue % 9) + 1;
-        numberText.text = currentValue.ToString();
+        background.color = Color.green;
+        IsEditable = false;
+    }
+
+    public void SetWrongColor()
+    {
+        background.color = Color.red;
     }
 }

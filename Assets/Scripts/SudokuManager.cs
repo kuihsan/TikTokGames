@@ -1,4 +1,4 @@
-// SudokuManager.cs
+﻿// SudokuManager.cs
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,6 +9,7 @@ public class SudokuManager : MonoBehaviour
     public GameObject cellPrefab;
     public Transform gridParent;
     public SudokuCell[,] cells = new SudokuCell[9, 9];
+    public TMP_Text feedbackText;
     [SerializeField] private string userNames;
     [SerializeField] private string comment;
 
@@ -85,16 +86,27 @@ public class SudokuManager : MonoBehaviour
     public bool TryPlaceValue(int r, int c, int value)
     {
         if (r < 0 || r > 8 || c < 0 || c > 8) return false;
-        var cell = cells[r, c];
-        if (!cell.IsEditable) return false;
 
+        var cell = cells[r, c];
+
+        // If fixed puzzle number, ignore
+        if (!cell.IsEditable)
+            return false;
+
+        // Correct answer
         if (solution[r, c] == value)
         {
             cell.SetValue(value, false);
+            cell.SetCorrectColor();
             return true;
         }
+
+        // Wrong answer → highlight red
+        cell.SetValue(value, true);
+        cell.SetWrongColor();
         return false;
     }
+
 
     public bool IsComplete()
     {
@@ -110,49 +122,51 @@ public class SudokuManager : MonoBehaviour
 
     public void ProcessInput(string username, string msg)
     {
-        userNames = username;
-        comment = msg;
+        if (string.IsNullOrWhiteSpace(msg))
+            return;
 
+        // Convert to uppercase, trim surrounding whitespace
         msg = msg.ToUpper().Trim();
 
-        if (msg.Length != 3)
-            return;
+        // Split by spaces → supports multiple answers
+        string[] entries = msg.Split(' ');
 
-        char rowChar = msg[0];
-        char colChar = msg[1];
-        char numChar = msg[2];
-
-        if (!char.IsLetter(rowChar) || !char.IsLetter(colChar) || !char.IsDigit(numChar))
-            return;
-
-        int r = rowChar - 'A';
-        int c = colChar - 'A';
-        int val = numChar - '0';
-
-        if (val < 1 || val > 9)
-            return;
-
-        bool correct = TryPlaceValue(r, c, val);
-
-        if (correct)
+        foreach (string entry in entries)
         {
-            AddScore(username);
-            UpdateWinnerDisplay();
+            string code = entry.Trim();
+            if (code.Length != 3)
+                continue; // ignore malformed parts
+
+            char rowChar = code[0];
+            char colChar = code[1];
+            char numChar = code[2];
+
+            // Validate
+            if (!char.IsLetter(rowChar) || !char.IsLetter(colChar) || !char.IsDigit(numChar))
+                continue;
+
+            int r = rowChar - 'A'; // A–I → 0–8
+            int c = colChar - 'A';
+            int val = numChar - '0';
+
+            if (r < 0 || r > 8 || c < 0 || c > 8 || val < 1 || val > 9)
+                continue;
+
+            bool correct = TryPlaceValue(r, c, val);
+
+            if (correct)
+            {
+                feedbackText.text = $"Correct! {username} placed {val} at {rowChar}{colChar}.";
+                LeaderboardManager.Instance.AddScore(username, 1);
+                UpdateWinnerDisplay();
+            }
+            else
+            {
+                feedbackText.text = $"Incorrect placement by {username} at {rowChar}{colChar}.";
+            }
         }
     }
 
-    // ============================================
-    // NEW: Scoring System
-    // ============================================
-
-    private void AddScore(string username)
-    {
-        if (!playerScores.ContainsKey(username))
-            playerScores[username] = 0;
-
-        playerScores[username]++;
-        Debug.Log($"{username} scored! Total = {playerScores[username]}");
-    }
 
     private string GetWinner()
     {

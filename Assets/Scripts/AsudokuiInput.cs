@@ -15,7 +15,6 @@ public class ExternalMessage
 public class AsudokuiInput : MonoBehaviour
 {
     public TMP_InputField inputField;
-    public TMP_Text feedbackText;
     public SudokuManager sudokuManager;
     public ScoreManager scoreManager;
 
@@ -53,7 +52,7 @@ public class AsudokuiInput : MonoBehaviour
     {
         if (input.Length != 3)
         {
-            if (username == "LOCAL") feedbackText.text = "Input must be like AA3";
+            //if (username == "LOCAL") feedbackText.text = "Input must be like AA3";
             return;
         }
 
@@ -63,7 +62,7 @@ public class AsudokuiInput : MonoBehaviour
 
         if (!IsLetterAtoI(rChar) || !IsLetterAtoI(cChar) || !char.IsDigit(nChar))
         {
-            if (username == "LOCAL") feedbackText.text = "Invalid input format. Use A-I A-I 1-9";
+            //if (username == "LOCAL") feedbackText.text = "Invalid input format. Use A-I A-I 1-9";
             return;
         }
 
@@ -72,30 +71,34 @@ public class AsudokuiInput : MonoBehaviour
         int val = nChar - '0';
         if (val < 1 || val > 9) return;
 
-        bool success = sudokuManager.TryPlaceValue(r, c, val);
-        if (success)
-        {
-            // award score to the username (LOCAL acts as a local player)
-            scoreManager.AddScore(username);
-            if (username == "LOCAL")
-                feedbackText.text = $"Placed {input} correctly!";
-            else
-                feedbackText.text = $"{username} placed {input} correctly!";
+        sudokuManager.ProcessInput("me",input);
+        //if (success)
+        //{
+        //    // award score to the username (LOCAL acts as a local player)
+        //    scoreManager.AddScore(username);
+        //    if (username == "LOCAL")
+        //        Debug.Log($"Placed {input} correctly!");
+        //    //feedbackText.text = $"Placed {input} correctly!";
+        //    else
+        //        Debug.Log($"{username} placed {input} correctly!");
+        //    //feedbackText.text = $"{username} placed {input} correctly!";
 
-            // If meta is present (from TikTok), check for winner display update
-            if (meta != null)
-            {
-                // update UI / leaderboard; if top player changed we can pop winner
-                var top = scoreManager.GetTopPlayer();
-            }
-        }
-        else
-        {
-            if (username == "LOCAL")
-                feedbackText.text = $"Incorrect placement or cell locked: {input}";
-            else
-                feedbackText.text = $"{username} attempted {input} (incorrect/locked)";
-        }
+        //    // If meta is present (from TikTok), check for winner display update
+        //    if (meta != null)
+        //    {
+        //        // update UI / leaderboard; if top player changed we can pop winner
+        //        var top = scoreManager.GetTopPlayer();
+        //    }
+        //}
+        //else
+        //{
+        //    if (username == "LOCAL")
+        //        Debug.Log($"Incorrect placement or cell locked: {input}");
+        //    //feedbackText.text = $"Incorrect placement or cell locked: {input}";
+        //    else
+        //        Debug.Log($"{username} attempted {input} (incorrect/locked)");
+        //    //feedbackText.text = $"{username} attempted {input} (incorrect/locked)";
+        //}
     }
 
     bool IsLetterAtoI(char c) => c >= 'A' && c <= 'I';
