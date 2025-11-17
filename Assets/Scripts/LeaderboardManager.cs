@@ -9,7 +9,7 @@ public class LeaderboardManager : MonoBehaviour
     public TextMeshProUGUI leaderboardText;
 
     // Tracks scores: username → score
-    private Dictionary<string, int> scores = new Dictionary<string, int>();
+    private Dictionary<string, int> scores = new();
 
     void Awake()
     {

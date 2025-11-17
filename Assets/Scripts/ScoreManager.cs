@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class ScoreManager : MonoBehaviour
 {
-    private Dictionary<string, int> scores = new Dictionary<string, int>();
+    private Dictionary<string, int> scores = new();
 
     public void AddScore(string username, int amount = 1)
     {
