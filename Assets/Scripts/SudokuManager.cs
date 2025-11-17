@@ -1,21 +1,32 @@
-﻿using System.Collections.Generic;
+﻿using MaskTransitions;
+using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 public class SudokuManager : MonoBehaviour
 {
     public GameObject cellPrefab;
     public Transform gridParent;
     public SudokuCell[,] cells = new SudokuCell[9, 9];
+    public GameObject completionPanel;
     public TMP_Text feedbackText;
+    public TMP_Text winnerText;
+    public TMP_Text topScorerText;
+    public TopScoresSO topScoresSO;
+    public GameObject confettiGameObject;
+
+    [SerializeField] private int difficultyLevel = 40;
     [SerializeField] private string userNames;
     [SerializeField] private string comment;
-    [SerializeField] private int difficultyLevel = 40;
-    readonly int[,] puzzle = new int[9, 9];
-    readonly int[,] solution = new int[9, 9];
+
+    int[,] puzzle = new int[9, 9];
+    int[,] solution = new int[9, 9];
 
     void Start()
     {
+        completionPanel.SetActive(false);
         GenerateGrid();
         GenerateSudoku();   // <----- NEW
         LoadPuzzle();
@@ -45,9 +56,10 @@ public class SudokuManager : MonoBehaviour
             }
         }
     }
-
     void GenerateSudoku()
     {
+        puzzle = new int[9, 9];
+        solution = new int[9, 9];
         // 1) Generate full solution grid
         GenerateFullSolution(solution);
 
@@ -59,7 +71,6 @@ public class SudokuManager : MonoBehaviour
         // 3) Remove random cells to create puzzle difficulty
         RemoveCells(puzzle, difficultyLevel);  // remove 40 cells → medium difficulty
     }
-
     bool GenerateFullSolution(int[,] grid)
     {
         for (int row = 0; row < 9; row++)
@@ -89,7 +100,6 @@ public class SudokuManager : MonoBehaviour
         }
         return true;
     }
-
     bool IsSafe(int[,] grid, int row, int col, int number)
     {
         for (int x = 0; x < 9; x++)
@@ -108,7 +118,6 @@ public class SudokuManager : MonoBehaviour
 
         return true;
     }
-
     void RemoveCells(int[,] grid, int removeCount)
     {
         int removed = 0;
@@ -124,7 +133,6 @@ public class SudokuManager : MonoBehaviour
             }
         }
     }
-
     void Shuffle(List<int> list)
     {
         for (int i = 0; i < list.Count; i++)
@@ -133,8 +141,6 @@ public class SudokuManager : MonoBehaviour
             (list[rand], list[i]) = (list[i], list[rand]);
         }
     }
-
-
     public bool TryPlaceValue(int r, int c, int value)
     {
         if (!cells[r, c].IsEditable)
@@ -151,7 +157,6 @@ public class SudokuManager : MonoBehaviour
         cells[r, c].SetWrongColor();
         return false;
     }
-
     public bool IsComplete()
     {
         for (int r = 0; r < 9; r++)
@@ -161,7 +166,6 @@ public class SudokuManager : MonoBehaviour
 
         return true;
     }
-
     public void ProcessInput(string username, string msg)
     {
         if (string.IsNullOrWhiteSpace(msg))
@@ -195,6 +199,12 @@ public class SudokuManager : MonoBehaviour
             {
                 feedbackText.text = $"Correct! {username} placed {val} at {rowChar}{colChar}.";
                 LeaderboardManager.Instance.AddScore(username, 1);
+                topScoresSO.AddScore(username, 1);
+                // NEW: check if solved
+                if (IsComplete())
+                {
+                    StartCoroutine(IEOnComplete(7));
+                }
             }
             else
             {
@@ -202,4 +212,53 @@ public class SudokuManager : MonoBehaviour
             }
         }
     }
+
+    IEnumerator IEOnComplete(float sec)
+    {
+        confettiGameObject.SetActive(true);
+        yield return new WaitForSeconds(2f);
+        TransitionManager.Instance.PlayStartHalfTransition(1f);
+        yield return new WaitForSeconds(0.9f);
+        TransitionManager.Instance.PlayEndHalfTransition(1f);
+        DisplayTopScores();
+        completionPanel.SetActive(true);
+        yield return new WaitForSeconds(sec);
+        TransitionManager.Instance.PlayStartHalfTransition(1f);
+        yield return new WaitForSeconds(0.9f);
+        TransitionManager.Instance.PlayEndHalfTransition(1f);
+        completionPanel.SetActive(false);
+        confettiGameObject.SetActive(false);
+        ResetSudoku();
+    }
+    void ResetSudoku()
+    {
+        // Clear current board visually
+        for (int r = 0; r < 9; r++)
+        {
+            for (int c = 0; c < 9; c++)
+            {
+                cells[r, c].SetValue(0, true);
+                cells[r, c].ResetColor();
+            }
+        }
+
+        // Regenerate puzzle
+        GenerateSudoku();
+        LoadPuzzle();
+        feedbackText.text = "Sudoku Complete! New puzzle loaded.";
+    }
+    void DisplayTopScores()
+    {
+        string text = "Top 10 Players\n\n";
+
+        int rank = 1;
+        foreach (var p in topScoresSO.topScores)
+        {
+            text += $"{rank}. {p.playerName} — {p.score} pts\n";
+            rank++;
+        }
+
+        topScorerText.text = text;
+    }
+
 }

@@ -23,7 +23,10 @@ public class SudokuCell : MonoBehaviour
         // Reset background to white
         background.color = Color.clear;
     }
-
+    public void ResetColor()
+    {
+        background.color = Color.clear;
+    }
     public void SetCorrectColor()
     {
         background.color = Color.green;
