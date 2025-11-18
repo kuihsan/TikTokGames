@@ -16,7 +16,6 @@ public class AsudokuiInput : MonoBehaviour
 {
     public TMP_InputField inputField;
     public SudokuManager sudokuManager;
-    public ScoreManager scoreManager;
 
     void Start()
     {
@@ -71,7 +70,7 @@ public class AsudokuiInput : MonoBehaviour
         int val = nChar - '0';
         if (val < 1 || val > 9) return;
 
-        sudokuManager.ProcessInput("me",input);
+        sudokuManager.ProcessInput("Me",input);
         //if (success)
         //{
         //    // award score to the username (LOCAL acts as a local player)

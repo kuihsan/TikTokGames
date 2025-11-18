@@ -34,7 +34,7 @@ public class LeaderboardManager : MonoBehaviour
             .OrderByDescending(s => s.Value)
             .Take(10); // show top 10
 
-        string text = "LEADERBOARD\n\n";
+        string text = "";
 
         int rank = 1;
         foreach (var entry in ranked)
@@ -46,10 +46,23 @@ public class LeaderboardManager : MonoBehaviour
         leaderboardText.text = text;
     }
 
-    // Optional: get current winner
-    public string GetLeader()
+    public List<(string name, int score)> GetTopPlayers(int count)
     {
-        if (scores.Count == 0) return "";
-        return scores.OrderByDescending(x => x.Value).First().Key;
+        var list = new List<(string, int)>();
+
+        foreach (var kv in scores)
+            list.Add((kv.Key, kv.Value));
+
+        list.Sort((a, b) => b.Item2.CompareTo(a.Item2)); // highest first
+
+        if (list.Count > count)
+            return list.GetRange(0, count);
+
+        return list;
+    }
+
+    public void ResetLeaderboard()
+    {
+        scores.Clear();
     }
 }

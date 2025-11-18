@@ -1,5 +1,5 @@
 from TikTokLive import TikTokLiveClient
-from TikTokLive.events import CommentEvent
+from TikTokLive.events import CommentEvent, ConnectEvent
 import socket
 import json
 
@@ -9,6 +9,11 @@ client = TikTokLiveClient(unique_id="kuih.san")
 UDP_IP = "127.0.0.1"
 UDP_PORT = 5005
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+
+@client.on(ConnectEvent)
+async def on_connect(event):
+    print(">>> CONNECTED!")
 
 
 @client.on(CommentEvent)

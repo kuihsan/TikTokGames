@@ -1,4 +1,5 @@
-﻿using MaskTransitions;
+﻿using DG.Tweening;
+using MaskTransitions;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -12,11 +13,17 @@ public class SudokuManager : MonoBehaviour
     public SudokuCell[,] cells = new SudokuCell[9, 9];
     public GameObject completionPanel;
     public TMP_Text feedbackText;
-    public TMP_Text winnerText;
-    public TMP_Text topScorerText;
+    public TMP_Text goldPlayerScore;
+    public TMP_Text goldPlayerNameTMP;
+    public TMP_Text silverPlayerScore;
+    public TMP_Text silverPlayerNameTMP;
+    public TMP_Text bronzePlayerScore;
+    public TMP_Text bronzePlayerNameTMP;
     public TopScoresSO topScoresSO;
     public GameObject confettiGameObject;
-
+    public AnimationClip medalAnimationClip;
+    [SerializeField] private AudioSource correctSound;
+    [SerializeField] private AudioSource wrongSound;
     [SerializeField] private int difficultyLevel = 40;
     [SerializeField] private string userNames;
     [SerializeField] private string comment;
@@ -197,17 +204,19 @@ public class SudokuManager : MonoBehaviour
 
             if (correct)
             {
+                correctSound.Play();
                 feedbackText.text = $"Correct! {username} placed {val} at {rowChar}{colChar}.";
                 LeaderboardManager.Instance.AddScore(username, 1);
                 topScoresSO.AddScore(username, 1);
                 // NEW: check if solved
                 if (IsComplete())
                 {
-                    StartCoroutine(IEOnComplete(7));
+                    StartCoroutine(IEOnComplete(12));
                 }
             }
             else
             {
+                wrongSound.Play();
                 feedbackText.text = $"Incorrect placement by {username} at {rowChar}{colChar}.";
             }
         }
@@ -220,8 +229,11 @@ public class SudokuManager : MonoBehaviour
         TransitionManager.Instance.PlayStartHalfTransition(1f);
         yield return new WaitForSeconds(0.9f);
         TransitionManager.Instance.PlayEndHalfTransition(1f);
-        DisplayTopScores();
+        DisplayMedal();
         completionPanel.SetActive(true);
+        yield return new WaitForSeconds(1f);
+        // Show medals
+
         yield return new WaitForSeconds(sec);
         TransitionManager.Instance.PlayStartHalfTransition(1f);
         yield return new WaitForSeconds(0.9f);
@@ -243,22 +255,36 @@ public class SudokuManager : MonoBehaviour
         }
 
         // Regenerate puzzle
+        topScoresSO.ResetScores();
+        LeaderboardManager.Instance.ResetLeaderboard();
         GenerateSudoku();
         LoadPuzzle();
         feedbackText.text = "Sudoku Complete! New puzzle loaded.";
     }
-    void DisplayTopScores()
-    {
-        string text = "Top 10 Players\n\n";
 
-        int rank = 1;
-        foreach (var p in topScoresSO.topScores)
+    void DisplayMedal()
+    {
+        var top = LeaderboardManager.Instance.GetTopPlayers(3);
+
+        if (top.Count > 0)
         {
-            text += $"{rank}. {p.playerName} — {p.score} pts\n";
-            rank++;
+            goldPlayerNameTMP.text = top[0].name;
+            goldPlayerScore.text = $"{top[0].score} out of 40";
         }
 
-        topScorerText.text = text;
-    }
+        if (top.Count > 1)
+        {
+            silverPlayerNameTMP.text = top[1].name;
+            silverPlayerScore.text = $"{top[1].score} out of 40";
+        }
 
+        if (top.Count > 2)
+        {
+            bronzePlayerNameTMP.text = top[2].name;
+            bronzePlayerScore.text = $"{top[2].score} out of 40";
+        }
+        goldPlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);
+        silverPlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);
+        bronzePlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);
+    }
 }
