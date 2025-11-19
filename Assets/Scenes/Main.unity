@@ -808,8 +808,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 365.7349, y: 640}
-  m_SizeDelta: {x: 268.5303, y: 251.93}
+  m_AnchoredPosition: {x: 335.219, y: 663}
+  m_SizeDelta: {x: 329.553, y: 251.93}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &73508804
 MonoBehaviour:
@@ -1548,7 +1548,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 48.07013}
   m_SizeDelta: {x: 0, y: 300}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &337561483
@@ -1569,7 +1569,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &337561484
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2765,7 +2765,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.001449585, y: 99.99999}
+  m_AnchoredPosition: {x: 0.000061035156, y: 50}
   m_SizeDelta: {x: 251.53, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &683606586
@@ -4512,8 +4512,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0.0014963, y: -148.974}
-  m_SizeDelta: {x: 251.53, y: 198.974}
+  m_AnchoredPosition: {x: 5.721, y: -150}
+  m_SizeDelta: {x: 310.646, y: 198.974}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1124791974
 MonoBehaviour:
@@ -4562,12 +4562,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 21
-  m_fontSizeBase: 21
+  m_fontSize: 23
+  m_fontSizeBase: 23
   m_fontWeight: 400
   m_enableAutoSizing: 0
-  m_fontSizeMin: 21
-  m_fontSizeMax: 72
+  m_fontSizeMin: 10
+  m_fontSizeMax: 21
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -10771,6 +10771,7 @@ MonoBehaviour:
   topScoresSO: {fileID: 11400000, guid: 328b2e5acb8774f418a789556eba8659, type: 2}
   confettiGameObject: {fileID: 643097652}
   medalAnimationClip: {fileID: 7400000, guid: 7057c1e15e63f2c45af7dde06edcbfe0, type: 2}
+  leaderboardPanel: {fileID: 73508803}
   correctSound: {fileID: 931894347}
   wrongSound: {fileID: 54615307}
   difficultyLevel: 40
@@ -17334,8 +17335,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1976483273}
   m_HandleRect: {fileID: 1976483272}
   m_Direction: 2
-  m_Value: 0.99999934
-  m_Size: 0.8397666
+  m_Value: -0.0000038091393
+  m_Size: 0.83976024
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -18867,6 +18868,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   row: 0
   col: 0
+  statusGO: {fileID: 0}
+  statusImage: {fileID: 0}
+  correctSprite: {fileID: 0}
+  wrongSprite: {fileID: 0}
   valueText: {fileID: 0}
   background: {fileID: 0}
 --- !u!1 &1546002624655939928

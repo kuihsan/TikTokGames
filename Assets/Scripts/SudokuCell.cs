@@ -1,12 +1,17 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 
 public class SudokuCell : MonoBehaviour
 {
     public int row;
     public int col;
 
+    public GameObject statusGO;
+    public Image statusImage;
+    public Sprite correctSprite;
+    public Sprite wrongSprite;
     public TextMeshProUGUI valueText;
     public Image background;
 
@@ -26,15 +31,28 @@ public class SudokuCell : MonoBehaviour
     public void ResetColor()
     {
         background.color = Color.clear;
+        statusGO.SetActive(false);
     }
-    public void SetCorrectColor()
+    public void SetCorrectColor(RectTransform LBRect)
     {
-        background.color = Color.green;
+        statusGO.SetActive(true);
+        statusImage.sprite = correctSprite;
+        statusGO.GetComponent<RectTransform>().DOMove(LBRect.position, 1f).OnComplete(() => {
+            statusGO.SetActive(false);
+            statusGO.GetComponent<RectTransform>().localPosition = Vector3.zero;
+            background.color = Color.green;
+        });
         IsEditable = false;
     }
 
     public void SetWrongColor()
     {
-        background.color = Color.red;
+        statusGO.SetActive(true);
+        statusImage.sprite = wrongSprite;
+        statusGO.GetComponent<RectTransform>().DOShakePosition(0.5f, 10f).OnComplete(() => {
+            statusGO.SetActive(false);
+            statusGO.GetComponent<RectTransform>().localPosition = Vector3.zero;
+            background.color = Color.red;
+        });
     }
 }

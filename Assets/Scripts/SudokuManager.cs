@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using Random = UnityEngine.Random;
+using System.Text.RegularExpressions;
 
 public class SudokuManager : MonoBehaviour
 {
@@ -22,6 +23,7 @@ public class SudokuManager : MonoBehaviour
     public TopScoresSO topScoresSO;
     public GameObject confettiGameObject;
     public AnimationClip medalAnimationClip;
+    [SerializeField] private RectTransform leaderboardPanel;
     [SerializeField] private AudioSource correctSound;
     [SerializeField] private AudioSource wrongSound;
     [SerializeField] private int difficultyLevel = 40;
@@ -156,7 +158,7 @@ public class SudokuManager : MonoBehaviour
         if (solution[r, c] == value)
         {
             cells[r, c].SetValue(value, false);
-            cells[r, c].SetCorrectColor();
+            cells[r, c].SetCorrectColor(leaderboardPanel);
             return true;
         }
 
@@ -178,27 +180,20 @@ public class SudokuManager : MonoBehaviour
         if (string.IsNullOrWhiteSpace(msg))
             return;
 
-        msg = msg.ToUpper().Trim();
-        string[] entries = msg.Split(' ');
+        msg = msg.ToUpper();
 
-        foreach (string entry in entries)
+        // REGEX: find any occurrence of 2 letters + 1 digit
+        MatchCollection matches = Regex.Matches(msg, @"([A-I])\s*([A-I])\s*([1-9])");
+
+        foreach (Match match in matches)
         {
-            string code = entry.Trim();
-            if (code.Length != 3) continue;
-
-            char rowChar = code[0];
-            char colChar = code[1];
-            char numChar = code[2];
-
-            if (!char.IsLetter(rowChar) || !char.IsLetter(colChar) || !char.IsDigit(numChar))
-                continue;
+            char rowChar = match.Groups[1].Value[0];
+            char colChar = match.Groups[2].Value[0];
+            char numChar = match.Groups[3].Value[0];
 
             int r = rowChar - 'A';
             int c = colChar - 'A';
             int val = numChar - '0';
-
-            if (r < 0 || r > 8 || c < 0 || c > 8 || val < 1 || val > 9)
-                continue;
 
             bool correct = TryPlaceValue(r, c, val);
 
@@ -208,11 +203,9 @@ public class SudokuManager : MonoBehaviour
                 feedbackText.text = $"Correct! {username} placed {val} at {rowChar}{colChar}.";
                 LeaderboardManager.Instance.AddScore(username, 1);
                 topScoresSO.AddScore(username, 1);
-                // NEW: check if solved
+
                 if (IsComplete())
-                {
                     StartCoroutine(IEOnComplete(12));
-                }
             }
             else
             {
@@ -221,6 +214,7 @@ public class SudokuManager : MonoBehaviour
             }
         }
     }
+
 
     IEnumerator IEOnComplete(float sec)
     {
