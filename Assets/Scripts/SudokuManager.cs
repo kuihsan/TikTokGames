@@ -258,6 +258,16 @@ public class SudokuManager : MonoBehaviour
 
     void DisplayMedal()
     {
+
+        goldPlayerNameTMP.text = "-";
+        goldPlayerScore.text = "0 out of 40";
+
+        silverPlayerNameTMP.text = "-";
+        silverPlayerScore.text = "0 out of 40";
+
+        bronzePlayerNameTMP.text = "-";
+        bronzePlayerScore.text = "0 out of 40";
+
         var top = LeaderboardManager.Instance.GetTopPlayers(3);
 
         if (top.Count > 0)
@@ -265,6 +275,7 @@ public class SudokuManager : MonoBehaviour
             goldPlayerNameTMP.text = top[0].name;
             goldPlayerScore.text = $"{top[0].score} out of 40";
         }
+
 
         if (top.Count > 1)
         {
