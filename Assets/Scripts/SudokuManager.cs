@@ -2,33 +2,40 @@
 using MaskTransitions;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using Random = UnityEngine.Random;
-using System.Text.RegularExpressions;
 
 public class SudokuManager : MonoBehaviour
 {
-    public GameObject cellPrefab;
-    public Transform gridParent;
-    public SudokuCell[,] cells = new SudokuCell[9, 9];
-    public GameObject completionPanel;
-    public TMP_Text feedbackText;
-    public TMP_Text goldPlayerScore;
-    public TMP_Text goldPlayerNameTMP;
-    public TMP_Text silverPlayerScore;
-    public TMP_Text silverPlayerNameTMP;
-    public TMP_Text bronzePlayerScore;
-    public TMP_Text bronzePlayerNameTMP;
-    public TopScoresSO topScoresSO;
-    public GameObject confettiGameObject;
-    public AnimationClip medalAnimationClip;
+    [SerializeField] private GameObject cellPrefab;
+    [SerializeField] private Transform gridParent;
+    [SerializeField] private SudokuCell[,] cells = new SudokuCell[9, 9];
+    [SerializeField] private GameObject completionPanel;
+    [SerializeField] private TMP_Text feedbackText;
+
+    [SerializeField] private TMP_Text goldPlayerScore;
+    [SerializeField] private TMP_Text goldPlayerNameTMP;
+    [SerializeField] private TMP_Text silverPlayerScore;
+    [SerializeField] private TMP_Text silverPlayerNameTMP;
+    [SerializeField] private TMP_Text bronzePlayerScore;
+    [SerializeField] private TMP_Text bronzePlayerNameTMP;
+
+    [SerializeField] private RectTransform goldRect;
+    [SerializeField] private RectTransform silverRect;
+    [SerializeField] private RectTransform bronzeRect;
+
+    [SerializeField] private GameObject confettiGameObject;
     [SerializeField] private RectTransform leaderboardPanel;
+
     [SerializeField] private AudioSource correctSound;
     [SerializeField] private AudioSource wrongSound;
+    [SerializeField] private AudioSource applauseSound;
+
     [SerializeField] private int difficultyLevel = 40;
-    [SerializeField] private string userNames;
-    [SerializeField] private string comment;
+    private readonly string userNames;
+    private readonly string comment;
 
     int[,] puzzle = new int[9, 9];
     int[,] solution = new int[9, 9];
@@ -202,7 +209,6 @@ public class SudokuManager : MonoBehaviour
                 correctSound.Play();
                 feedbackText.text = $"Correct! {username} placed {val} at {rowChar}{colChar}.";
                 LeaderboardManager.Instance.AddScore(username, 1);
-                topScoresSO.AddScore(username, 1);
 
                 if (IsComplete())
                     StartCoroutine(IEOnComplete(12));
@@ -214,8 +220,6 @@ public class SudokuManager : MonoBehaviour
             }
         }
     }
-
-
     IEnumerator IEOnComplete(float sec)
     {
         confettiGameObject.SetActive(true);
@@ -223,16 +227,21 @@ public class SudokuManager : MonoBehaviour
         TransitionManager.Instance.PlayStartHalfTransition(1f);
         yield return new WaitForSeconds(0.9f);
         TransitionManager.Instance.PlayEndHalfTransition(1f);
+        confettiGameObject.SetActive(false);
         DisplayMedal();
+        TopScorerManager.Instance.RegisterGameWinner();
         completionPanel.SetActive(true);
         yield return new WaitForSeconds(1f);
         // Show medals
-
+        PlayMedalSequence();
         yield return new WaitForSeconds(sec);
         TransitionManager.Instance.PlayStartHalfTransition(1f);
         yield return new WaitForSeconds(0.9f);
         TransitionManager.Instance.PlayEndHalfTransition(1f);
         completionPanel.SetActive(false);
+        bronzeRect.anchoredPosition = new Vector2(0, -1600f);
+        silverRect.anchoredPosition = new Vector2(0, -1600f);
+        goldRect.anchoredPosition = new Vector2(0, -1600f);
         confettiGameObject.SetActive(false);
         ResetSudoku();
     }
@@ -249,13 +258,58 @@ public class SudokuManager : MonoBehaviour
         }
 
         // Regenerate puzzle
-        topScoresSO.ResetScores();
         LeaderboardManager.Instance.ResetLeaderboard();
         GenerateSudoku();
         LoadPuzzle();
         feedbackText.text = "Sudoku Complete! New puzzle loaded.";
     }
 
+    void PlayMedalSequence()
+    {
+        Sequence seq = DOTween.Sequence();
+
+        // --- Bronze Medal ---
+        bronzeRect.anchoredPosition = new Vector2(0, -1600f); // start off-screen bottom
+        seq.Append(
+            bronzeRect.DOAnchorPosY(-100f, 1.5f)
+            .SetEase(Ease.OutBounce)
+        );
+        seq.Append(
+            bronzeRect.DOAnchorPosX(-360f, 0.8f)
+            .SetEase(Ease.OutQuad)
+        );
+
+        // --- Silver Medal ---
+        silverRect.anchoredPosition = new Vector2(0, -1600f);
+        seq.Append(
+            silverRect.DOAnchorPosY(-50f, 1.5f)
+            .SetEase(Ease.OutBounce)
+        );
+        seq.Append(
+            silverRect.DOAnchorPosX(360f, 0.8f)
+            .SetEase(Ease.OutQuad)
+        );
+
+        // --- Gold Medal (center) ---
+        goldRect.anchoredPosition = new Vector2(0, -1600f);
+        seq.Append(
+            goldRect.DOAnchorPosY(0f, 1.7f)
+            .SetEase(Ease.OutBounce)
+        );
+
+        // Slight pop animation
+        seq.Append(
+            goldRect.DOScale(1.2f, 0.4f)
+            .SetLoops(2, LoopType.Yoyo)
+        );
+
+        seq.AppendCallback(() =>
+        {
+            confettiGameObject.SetActive(true);
+            applauseSound.Play();
+        });
+
+    }
     void DisplayMedal()
     {
 

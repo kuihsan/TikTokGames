@@ -3,7 +3,7 @@ from TikTokLive.events import CommentEvent, ConnectEvent
 import socket
 import json
 
-client = TikTokLiveClient(unique_id="kuih.san")
+client = TikTokLiveClient(unique_id="rhazashi")
 
 # UDP connection (Unity listener)
 UDP_IP = "127.0.0.1"
@@ -22,6 +22,10 @@ async def on_comment(event):
         "username": event.user.nickname,
         "comment": event.comment
     }
+
+    image_bytes = bytes = await client.web.fetch_image_data(image_url=event.user.avatar_url)
+    with open(f"{event.user.unique_id}_avatar.jpg", "wb") as img_file:
+        img_file.write(image_bytes)
 
     json_data = json.dumps(data).encode("utf-8")
     sock.sendto(json_data, (UDP_IP, UDP_PORT))
