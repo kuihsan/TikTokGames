@@ -1,58 +1,139 @@
+using System.Collections;
+using TikTokLiveSharp.Client;
+using TikTokLiveSharp.Events;
+using TikTokLiveSharp.Events.Objects;
+using TikTokLiveUnity;
+using TikTokLiveUnity.Utils;
+using TMPro;
 using UnityEngine;
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
-using System.Threading;
+using UnityEngine.UI;
 
 public class TikTokReceiver : MonoBehaviour
 {
-    private UdpClient listener;
-    private Thread receiveThread;
-    public int port = 5005;
+    public GameObject profileImage;
+    private Image profileImgComponent;
 
     public SudokuManager sudokuManager;
 
-    // Simple JSON class for JsonUtility
-    [System.Serializable]
-    public class ChatPayload
+    [Header("StatusPanel")]
+    [SerializeField] private TMP_Text txtStatusTitle;
+    [SerializeField] private TMP_Text txtStatusHostId;
+    [SerializeField] private TMP_InputField ifHostId;
+    [SerializeField] private TMP_InputField ifRoomId;
+    [SerializeField] private Button btnConnect;
+
+    [SerializeField] private GameObject rowPrefab;
+    [SerializeField] private float timeToLive = 3f;
+    [SerializeField] private ScrollRect scrComment;
+    private TikTokLiveManager mgr => TikTokLiveManager.Instance;
+
+    private IEnumerator Start()
     {
-        public string username;
-        public string comment;
+        profileImgComponent = profileImage.GetComponent<Image>();
+        btnConnect.onClick.AddListener(OnClick_Connect);
+        mgr.OnConnected += ConnectStatusChange;
+        mgr.OnDisconnected += ConnectStatusChange;
+        mgr.OnChatMessage += OnComment;
+        for (int i = 0; i < 3; i++)
+            yield return null; // Wait 3 frames in case Auto-Connect is enabled
+        UpdateStatus();
     }
-
-    void Start()
+    private void OnDestroy()
     {
-        listener = new UdpClient(port);
-        receiveThread = new Thread(ReceiveData);
-        receiveThread.IsBackground = true;
-        receiveThread.Start();
-
-        Debug.Log("TikTokReceiver started on port: " + port);
+        btnConnect.onClick.RemoveListener(OnClick_Connect);
+        if (!TikTokLiveManager.Exists)
+            return;
+        mgr.OnConnected -= ConnectStatusChange;
+        mgr.OnDisconnected -= ConnectStatusChange;
+        mgr.OnChatMessage -= OnComment;
     }
-
-    void ReceiveData()
+    private void ConnectStatusChange(TikTokLiveClient sender, bool e) => UpdateStatus();
+    private void OnComment(TikTokLiveClient sender, Chat comment)
     {
-        IPEndPoint groupEP = new IPEndPoint(IPAddress.Any, port);
+        if (comment == null || comment.Sender == null)
+            return;
 
-        while (true)
+        string userId = comment.Sender.NickName;
+        GameObject instance = Instantiate(rowPrefab);
+        Image profileImgComponent = instance.GetComponentInChildren<Image>();
+        TMP_Text txt = instance.GetComponentInChildren<TMP_Text>();
+        txt.text = $"{comment.Sender.NickName} - {comment.Message}";
+        instance.transform.SetParent(scrComment.content, false);
+        instance.transform.localScale = Vector3.one;
+        instance.SetActive(true);
+        Destroy(instance, timeToLive);
+        if (ProfileImageCache.TryGet(userId, out Sprite cachedSprite))
         {
-            byte[] data = listener.Receive(ref groupEP);
-            string json = Encoding.UTF8.GetString(data);
-
-            ChatPayload payload = JsonUtility.FromJson<ChatPayload>(json);
-
-            // ENQUEUE to main thread
-            MainThreadDispatcher.Enqueue(() =>
-            {
-                sudokuManager.ProcessInput(payload.username, payload.comment);
-            });
+            profileImgComponent.sprite = cachedSprite;
         }
+        else
+        {
+            RequestImage(profileImgComponent, comment.Sender.AvatarThumbnail, userId);
+        }
+
+        sudokuManager?.ProcessInput(comment.Sender.NickName, comment.Message);
     }
 
-
-    void OnApplicationQuit()
+    private void RequestImage(Image img, Picture picture, string userId)
     {
-        listener?.Close();
-        receiveThread?.Abort();
+        if (img == null || picture == null) return;
+
+        Dispatcher.RunOnMainThread(() =>
+        {
+            mgr.RequestSprite(picture, spr =>
+            {
+                if (spr != null)
+                {
+                    img.sprite = spr;
+                    ProfileImageCache.Store(userId, spr);
+                }
+            });
+        });
+    }
+
+    private void OnClick_Connect()
+    {
+        bool connected = mgr.Connected;
+        bool connecting = mgr.Connecting;
+
+        if (connected || connecting)
+            mgr.DisconnectFromLivestreamAsync();
+
+        else
+        {
+            if (!string.IsNullOrEmpty(ifRoomId.text))
+                mgr.ConnectToRoomAsync(ifRoomId.text, Debug.LogException);
+            else
+                mgr.ConnectToStreamAsync(ifHostId.text, Debug.LogException);
+        }
+
+        UpdateStatus();
+        Invoke(nameof(UpdateStatus), 1.5f);
+    }
+
+    private void UpdateStatus()
+    {
+        bool connected = mgr.Connected;
+        bool connecting = mgr.Connecting;
+
+        txtStatusTitle.text = connected
+            ? "Connected to:"
+            : connecting ? "Connecting to:" : "Connect to:";
+
+        txtStatusHostId.gameObject.SetActive(connecting || connected);
+
+        if (connected || connecting)
+            txtStatusHostId.text = string.IsNullOrWhiteSpace(mgr.HostName)
+                ? mgr.RoomId
+                : mgr.HostName;
+
+        bool showInputs = !connected && !connecting;
+        ifHostId.gameObject.SetActive(showInputs);
+        ifRoomId.gameObject.SetActive(showInputs);
+
+        btnConnect.GetComponentInChildren<TMP_Text>().text =
+            connected ? "Disconnect"
+            : connecting ? "Cancel"
+            : "Connect";
     }
 }

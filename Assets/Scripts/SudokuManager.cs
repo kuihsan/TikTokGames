@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
 public class SudokuManager : MonoBehaviour
@@ -21,6 +22,10 @@ public class SudokuManager : MonoBehaviour
     [SerializeField] private TMP_Text silverPlayerNameTMP;
     [SerializeField] private TMP_Text bronzePlayerScore;
     [SerializeField] private TMP_Text bronzePlayerNameTMP;
+
+    [SerializeField] private Image goldPlayerImage;
+    [SerializeField] private Image silverPlayerImage;
+    [SerializeField] private Image bronzePlayerImage;
 
     [SerializeField] private RectTransform goldRect;
     [SerializeField] private RectTransform silverRect;
@@ -315,12 +320,15 @@ public class SudokuManager : MonoBehaviour
 
         goldPlayerNameTMP.text = "-";
         goldPlayerScore.text = "0 out of 40";
+        goldPlayerImage.color = Color.clear;
 
         silverPlayerNameTMP.text = "-";
         silverPlayerScore.text = "0 out of 40";
+        silverPlayerImage.color = Color.clear;
 
         bronzePlayerNameTMP.text = "-";
         bronzePlayerScore.text = "0 out of 40";
+        bronzePlayerImage.color = Color.clear;
 
         var top = LeaderboardManager.Instance.GetTopPlayers(3);
 
@@ -328,6 +336,11 @@ public class SudokuManager : MonoBehaviour
         {
             goldPlayerNameTMP.text = top[0].name;
             goldPlayerScore.text = $"{top[0].score} out of 40";
+            if (ProfileImageCache.TryGet(top[0].name, out Sprite medalSprite))
+            {
+                goldPlayerImage.sprite = medalSprite;
+                goldPlayerImage.color = Color.white;
+            }
         }
 
 
@@ -335,12 +348,22 @@ public class SudokuManager : MonoBehaviour
         {
             silverPlayerNameTMP.text = top[1].name;
             silverPlayerScore.text = $"{top[1].score} out of 40";
+            if (ProfileImageCache.TryGet(top[1].name, out Sprite medalSprite))
+            {
+                silverPlayerImage.sprite = medalSprite;
+                silverPlayerImage.color = Color.white;
+            }
         }
 
         if (top.Count > 2)
         {
             bronzePlayerNameTMP.text = top[2].name;
             bronzePlayerScore.text = $"{top[2].score} out of 40";
+            if (ProfileImageCache.TryGet(top[2].name, out Sprite medalSprite))
+            {
+                bronzePlayerImage.sprite = medalSprite;
+                bronzePlayerImage.color= Color.white;
+            }
         }
         goldPlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);
         silverPlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);
