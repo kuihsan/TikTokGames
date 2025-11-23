@@ -14,62 +14,69 @@ public class WordleManager : MonoBehaviour
     private string answer;
     private int row = 0;
 
-    private Queue<string> guessQueue = new Queue<string>();
+    private Queue<(string guess, string user)> guessQueue = new Queue<(string, string)>();
+
     void Start()
     {
-        answer = MalayDictionary.GetRandomWord();
-        Debug.Log("ANSWER: " + answer);
-    }
-    public bool IsValidWord(string word)
-    {
-        return MalayDictionary.Words.Contains(word);
+        StartNewRound();
     }
 
+    // ----------------------------------------------------------
+    // NEW ROUND + CLEAR BOARD
+    // ----------------------------------------------------------
+    void StartNewRound()
+    {
+        answer = MalayDictionary.GetRandomWord();
+        Debug.Log("NEW ANSWER: " + answer);
+
+        ClearBoard();
+        guessQueue.Clear();
+        row = 0;
+    }
+
+    public void ClearBoard()
+    {
+        // Destroy all existing rows
+        for (int i = rowParent.childCount - 1; i >= 0; i--)
+            Destroy(rowParent.GetChild(i).gameObject);
+
+        row = 0;
+    }
+
+    // ----------------------------------------------------------
+    // RECEIVE VIEWER GUESS (FROM TIKTOK)
+    // ----------------------------------------------------------
     public void ReceiveViewerGuess(string word, string username)
     {
-        Debug.Log(username + ": " + word);
-        guessQueue.Enqueue(word);
+        word = word.ToLower().Trim();
+
+        if (word.Length != 5)
+        {
+            Debug.Log($"{username} tried '{word}' (not 5 letters)");
+            return;
+        }
+
+        if (!MalayDictionary.Words.Contains(word))
+        {
+            Debug.Log($"{username} entered invalid word '{word}'");
+            return;
+        }
+
+        guessQueue.Enqueue((word, username));
     }
 
     void Update()
     {
         if (guessQueue.Count > 0)
         {
-            string guess = guessQueue.Dequeue();
-            ProcessGuess(guess);
+            var (guess, user) = guessQueue.Dequeue();
+            ProcessGuess(guess, user);
         }
     }
-    void StartNewRound()
-    {
-        answer = MalayDictionary.GetRandomWord();
-        ClearBoard();
-        guessQueue.Clear();
-    }
-    public void ClearBoard()
-    {
-        // Destroy all existing rows under the parent
-        for (int i = rowParent.childCount - 1; i >= 0; i--)
-        {
-            Destroy(rowParent.GetChild(i).gameObject);
-        }
 
-        // Reset row counter
-        row = 0;
-
-        // Pick new answer (optional)
-        answer = MalayDictionary.GetRandomWord();
-        Debug.Log("NEW ANSWER: " + answer);
-    }
-    void ProcessGuess(string guess)
-    {
-        // Same tile coloring logic as offline Wordle
-        DisplayGuess(guess);
-
-        if (guess == answer)
-        {
-            Debug.Log("CHAT WINS! Word = " + answer);
-        }
-    }
+    // ----------------------------------------------------------
+    // LOCAL INPUT FIELD SUBMIT
+    // ----------------------------------------------------------
     public void SubmitWord()
     {
         string guess = inputField.text.ToLower().Trim();
@@ -86,12 +93,20 @@ public class WordleManager : MonoBehaviour
             return;
         }
 
-        DisplayGuess(guess);
+        ProcessGuess(guess, "Me");
         inputField.text = "";
+    }
+
+    // ----------------------------------------------------------
+    // PROCESS GUESS
+    // ----------------------------------------------------------
+    void ProcessGuess(string guess, string user)
+    {
+        DisplayGuess(guess, user);
 
         if (guess == answer)
         {
-            Debug.Log("YOU WIN!");
+            Debug.Log($"{user} WINS! The word was {answer}");
             StartCoroutine(IEOnComplete());
         }
 
@@ -104,24 +119,25 @@ public class WordleManager : MonoBehaviour
         StartNewRound();
     }
 
-    void DisplayGuess(string guess)
+    // ----------------------------------------------------------
+    // DISPLAY ROW WITH PROFILE IMAGE
+    // ----------------------------------------------------------
+    void DisplayGuess(string guess, string user)
     {
-        // Create UI row object
+        // Row object
         GameObject rowObj = new GameObject("Row " + row);
         rowObj.transform.SetParent(rowParent, false);
 
-        // Add RectTransform
         RectTransform rt = rowObj.AddComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(865, 140);  // optional
+        rt.sizeDelta = new Vector2(865, 140);
 
-        // Add Horizontal Layout Group
         HorizontalLayoutGroup h = rowObj.AddComponent<HorizontalLayoutGroup>();
         h.childAlignment = TextAnchor.MiddleCenter;
         h.spacing = 5;
         h.childForceExpandWidth = false;
         h.childForceExpandHeight = false;
 
-        // Create 5 tiles
+        // 6 tiles: tile[0] = profile image
         for (int i = 0; i < 6; i++)
         {
             GameObject tile = Instantiate(tilePrefab, rowObj.transform);
@@ -130,27 +146,28 @@ public class WordleManager : MonoBehaviour
 
             if (i == 0)
             {
+                // Profile picture tile
                 txt.text = "";
                 bg.color = Color.white;
+
+                if (ProfileImageCache.TryGet(user, out Sprite userSprite))
+                {
+                    bg.sprite = userSprite;
+                    bg.preserveAspect = true;
+                }
                 continue;
             }
 
             char letter = guess[i - 1];
             txt.text = letter.ToString().ToUpper();
 
+            // Wordle coloring
             if (letter == answer[i - 1])
-            {
                 bg.color = Color.green;
-            }
             else if (answer.Contains(letter.ToString()))
-            {
                 bg.color = Color.yellow;
-            }
             else
-            {
                 bg.color = Color.gray;
-            }
         }
     }
 }
-
