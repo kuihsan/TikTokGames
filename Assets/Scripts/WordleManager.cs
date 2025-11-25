@@ -1,3 +1,4 @@
+using DG.Tweening;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -10,7 +11,16 @@ public class WordleManager : MonoBehaviour
     public TMP_InputField inputField;
     public RectTransform rowParent;
     public GameObject tilePrefab;
+    [SerializeField] private AudioSource winSFX;
+    [SerializeField] private TMP_Text answerTMP;
+    [SerializeField] private TMP_Text feedBackTMP;
+    [SerializeField] private TMP_Text winnerNameTMP;
+    [SerializeField] private TMP_Text winnerWordTMP;
+    [SerializeField] private GameObject winnerPanel;
+    [SerializeField] private RectTransform winnerImgRect;
+    [SerializeField] private Image winnerIMG;
 
+    private bool inputActive;
     private string answer;
     private int row = 0;
 
@@ -18,7 +28,9 @@ public class WordleManager : MonoBehaviour
 
     void Start()
     {
+        //ProfileImageCache.Clear();
         StartNewRound();
+        winnerPanel.SetActive(false);
     }
 
     // ----------------------------------------------------------
@@ -26,9 +38,11 @@ public class WordleManager : MonoBehaviour
     // ----------------------------------------------------------
     void StartNewRound()
     {
+        inputActive = true;
         answer = MalayDictionary.GetRandomWord();
         Debug.Log("NEW ANSWER: " + answer);
-
+        answerTMP.text = "NEW ANSWER: " + answer;
+        feedBackTMP.text = "Perkataan baru!";
         ClearBoard();
         guessQueue.Clear();
         row = 0;
@@ -48,21 +62,24 @@ public class WordleManager : MonoBehaviour
     // ----------------------------------------------------------
     public void ReceiveViewerGuess(string word, string username)
     {
-        word = word.ToLower().Trim();
-
-        if (word.Length != 5)
+        if (inputActive)
         {
-            Debug.Log($"{username} tried '{word}' (not 5 letters)");
-            return;
-        }
+            word = word.ToLower().Trim();
 
-        if (!MalayDictionary.Words.Contains(word))
-        {
-            Debug.Log($"{username} entered invalid word '{word}'");
-            return;
-        }
+            if (word.Length != 5)
+            {
+                feedBackTMP.text = $"{username} tried '{word}' (not 5 letters)";
+                return;
+            }
 
-        guessQueue.Enqueue((word, username));
+            if (!MalayDictionary.Words.Contains(word))
+            {
+                feedBackTMP.text = $"{username} entered invalid word '{word}'";
+                return;
+            }
+
+            guessQueue.Enqueue((word, username));
+        }
     }
 
     void Update()
@@ -102,40 +119,82 @@ public class WordleManager : MonoBehaviour
     // ----------------------------------------------------------
     void ProcessGuess(string guess, string user)
     {
-        DisplayGuess(guess, user);
-
-        if (guess == answer)
+        if (inputActive)
         {
-            Debug.Log($"{user} WINS! The word was {answer}");
-            StartCoroutine(IEOnComplete());
+            StartCoroutine(DisplayGuess(guess, user));
+            if (guess == answer)
+            {
+                winnerNameTMP.text = user;
+                winnerWordTMP.text = $"Perkataan: {guess.ToUpper()}";
+                inputActive = false;
+                if (ProfileImageCache.TryGetSprite(user, out Sprite userSprite))
+                {
+                    winnerIMG.sprite = userSprite;
+                }
+                else
+                {
+                    winnerIMG.sprite = null;
+                }
+                feedBackTMP.text = $"{user} WINS! The word was {answer}";
+                StartCoroutine(IEOnComplete());
+            }
+            row++;
         }
-
-        row++;
     }
 
     IEnumerator IEOnComplete()
     {
-        yield return new WaitForSeconds(3f);
+        winnerPanel.SetActive(true);
+        PlayWinnerSequence();
+        yield return new WaitForSeconds(6f);
+        winnerPanel.SetActive(false);
         StartNewRound();
     }
 
+    void PlayWinnerSequence()
+    {
+        Sequence seq = DOTween.Sequence();
+        winnerImgRect.anchoredPosition = new Vector2(0, -1600f);
+        seq.Append(
+            winnerImgRect.DOAnchorPosY(250f, 1.7f)
+            .SetEase(Ease.OutBounce)
+        );
+
+        // Slight pop animation
+        seq.Append(
+            winnerImgRect.DOScale(1.2f, 0.4f)
+            .SetLoops(2, LoopType.Yoyo)
+        );
+
+        seq.AppendCallback(() =>
+        {
+            winSFX.Play();
+        });
+    }
     // ----------------------------------------------------------
     // DISPLAY ROW WITH PROFILE IMAGE
     // ----------------------------------------------------------
-    void DisplayGuess(string guess, string user)
+    IEnumerator DisplayGuess(string guess, string user)
     {
-        // Row object
+        Sprite currentSprite = null;
+        while (currentSprite == null)
+        {
+            ProfileImageCache.TryGetSprite(user, out Sprite userSprite);
+            currentSprite = userSprite;
+            yield return null; // wait until sprite is cached
+        }
         GameObject rowObj = new GameObject("Row " + row);
         rowObj.transform.SetParent(rowParent, false);
 
         RectTransform rt = rowObj.AddComponent<RectTransform>();
         rt.sizeDelta = new Vector2(865, 140);
 
-        HorizontalLayoutGroup h = rowObj.AddComponent<HorizontalLayoutGroup>();
-        h.childAlignment = TextAnchor.MiddleCenter;
-        h.spacing = 5;
-        h.childForceExpandWidth = false;
-        h.childForceExpandHeight = false;
+        GridLayoutGroup g = rowObj.AddComponent<GridLayoutGroup>();
+        g.cellSize = new Vector2(140, 140);
+        g.spacing = new Vector2(5, 5);
+        g.childAlignment = TextAnchor.LowerCenter;
+        g.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+        g.constraintCount = 1;
 
         // 6 tiles: tile[0] = profile image
         for (int i = 0; i < 6; i++)
@@ -149,12 +208,8 @@ public class WordleManager : MonoBehaviour
                 // Profile picture tile
                 txt.text = "";
                 bg.color = Color.white;
-
-                if (ProfileImageCache.TryGet(user, out Sprite userSprite))
-                {
-                    bg.sprite = userSprite;
-                    bg.preserveAspect = true;
-                }
+                bg.sprite = currentSprite;
+                bg.preserveAspect = true;
                 continue;
             }
 

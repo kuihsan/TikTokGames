@@ -10,9 +10,6 @@ using UnityEngine.UI;
 
 public class TikTokReceiver : MonoBehaviour
 {
-    public GameObject profileImage;
-    private Image profileImgComponent;
-
     public SudokuManager sudokuManager;
 
     [Header("StatusPanel")]
@@ -29,7 +26,6 @@ public class TikTokReceiver : MonoBehaviour
 
     private IEnumerator Start()
     {
-        profileImgComponent = profileImage.GetComponent<Image>();
         btnConnect.onClick.AddListener(OnClick_Connect);
         mgr.OnConnected += ConnectStatusChange;
         mgr.OnDisconnected += ConnectStatusChange;
@@ -53,28 +49,28 @@ public class TikTokReceiver : MonoBehaviour
         if (comment == null || comment.Sender == null)
             return;
 
-        string userId = comment.Sender.NickName;
+        string uniqueID = comment.Sender.UniqueId;
         GameObject instance = Instantiate(rowPrefab);
         Image profileImgComponent = instance.GetComponentInChildren<Image>();
         TMP_Text txt = instance.GetComponentInChildren<TMP_Text>();
-        txt.text = $"{comment.Sender.NickName} - {comment.Message}";
+        txt.text = $"{comment.Sender.UniqueId} - {comment.Message}";
         instance.transform.SetParent(scrComment.content, false);
         instance.transform.localScale = Vector3.one;
         instance.SetActive(true);
         Destroy(instance, timeToLive);
-        if (ProfileImageCache.TryGet(userId, out Sprite cachedSprite))
+        if (ProfileImageCache.TryGetSprite(uniqueID, out Sprite cachedSprite))
         {
             profileImgComponent.sprite = cachedSprite;
         }
         else
         {
-            RequestImage(profileImgComponent, comment.Sender.AvatarThumbnail, userId);
+            RequestImage(profileImgComponent, comment.Sender.AvatarThumbnail, uniqueID);
         }
 
-        sudokuManager?.ProcessInput(comment.Sender.NickName, comment.Message);
+        sudokuManager?.ProcessInput(comment.Sender.UniqueId, comment.Message);
     }
 
-    private void RequestImage(Image img, Picture picture, string userId)
+    private void RequestImage(Image img, Picture picture, string uniqueID)
     {
         if (img == null || picture == null) return;
 
@@ -85,7 +81,7 @@ public class TikTokReceiver : MonoBehaviour
                 if (spr != null)
                 {
                     img.sprite = spr;
-                    ProfileImageCache.Store(userId, spr);
+                    ProfileImageCache.Store(uniqueID, spr);
                 }
             });
         });

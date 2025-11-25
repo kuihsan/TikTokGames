@@ -1,58 +1,59 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public static class ProfileImageCache
 {
-    private static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-    private const int MaxCacheSize = 30;
+    private static readonly Dictionary<string, byte[]> cache = new();
+    private const int MaxCacheSize = 200;
 
-    public static bool TryGet(string nickName, out Sprite sprite)
+    public static bool TryGetSprite(string uniqueID, out Sprite sprite)
     {
-        return cache.TryGetValue(nickName, out sprite);
-    }
 
-    public static void Store(string nickName, Sprite sprite)
-    {
-        if (string.IsNullOrEmpty(nickName) || sprite == null)
-            return;
-
-        if (cache.ContainsKey(nickName))
-            return;
-
-        // limit size
-        if (cache.Count >= MaxCacheSize)
+        sprite = null;
+        if (!cache.TryGetValue(uniqueID, out byte[] bytes))
         {
-            string firstKey = null;
-
-            foreach (var key in cache.Keys)
-            {
-                firstKey = key;
-                break;
-            }
-
-            if (firstKey != null)
-            {
-                // manually destroy texture to free memory
-                Sprite oldSprite = cache[firstKey];
-                if (oldSprite != null && oldSprite.texture != null)
-                    Object.Destroy(oldSprite.texture);
-
-                Object.Destroy(oldSprite);
-                cache.Remove(firstKey);
-            }
+            return false;
         }
 
-        cache[nickName] = sprite;
+        if (bytes == null || bytes.Length < 50)
+        {
+            return false;
+        }
+
+
+        Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        tex.LoadImage(bytes);
+
+        sprite = Sprite.Create(tex,
+            new Rect(0, 0, tex.width, tex.height),
+            new Vector2(0.5f, 0.5f));
+
+        return true;
     }
+
+    public static void Store(string uniqueID, Sprite sprite)
+    {
+
+        if (string.IsNullOrEmpty(uniqueID))
+        {
+            return;
+        }
+        if (sprite == null || sprite.texture == null)
+        {
+            return;
+        }
+        byte[] data = sprite.texture.EncodeToPNG();
+
+        if (data == null || data.Length < 50)
+        {
+            return;
+        }
+        cache[uniqueID] = data;
+    }
+
 
     public static void Clear()
     {
-        foreach (var s in cache.Values)
-        {
-            if (s != null && s.texture != null)
-                Object.Destroy(s.texture);
-            Object.Destroy(s);
-        }
         cache.Clear();
     }
 }

@@ -336,7 +336,7 @@ public class SudokuManager : MonoBehaviour
         {
             goldPlayerNameTMP.text = top[0].name;
             goldPlayerScore.text = $"{top[0].score} out of 40";
-            if (ProfileImageCache.TryGet(top[0].name, out Sprite medalSprite))
+            if (ProfileImageCache.TryGetSprite(top[0].name, out Sprite medalSprite))
             {
                 goldPlayerImage.sprite = medalSprite;
                 goldPlayerImage.color = Color.white;
@@ -348,7 +348,7 @@ public class SudokuManager : MonoBehaviour
         {
             silverPlayerNameTMP.text = top[1].name;
             silverPlayerScore.text = $"{top[1].score} out of 40";
-            if (ProfileImageCache.TryGet(top[1].name, out Sprite medalSprite))
+            if (ProfileImageCache.TryGetSprite(top[1].name, out Sprite medalSprite))
             {
                 silverPlayerImage.sprite = medalSprite;
                 silverPlayerImage.color = Color.white;
@@ -359,7 +359,7 @@ public class SudokuManager : MonoBehaviour
         {
             bronzePlayerNameTMP.text = top[2].name;
             bronzePlayerScore.text = $"{top[2].score} out of 40";
-            if (ProfileImageCache.TryGet(top[2].name, out Sprite medalSprite))
+            if (ProfileImageCache.TryGetSprite(top[2].name, out Sprite medalSprite))
             {
                 bronzePlayerImage.sprite = medalSprite;
                 bronzePlayerImage.color= Color.white;

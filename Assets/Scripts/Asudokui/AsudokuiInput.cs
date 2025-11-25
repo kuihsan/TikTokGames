@@ -7,7 +7,6 @@ using UnityEngine;
 public class ExternalMessage
 {
     public string username;
-    public string nickname;
     public string profile;
     public string message;
 }
