@@ -7,8 +7,9 @@ using TikTokLiveUnity.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-
-public class TikTokReceiver : MonoBehaviour
+using TikTokPic = TikTokLiveSharp.Events.Objects.Picture;
+using UIImg = UnityEngine.UI.Image;
+public class AsudokuiTikTokReceiver : MonoBehaviour
 {
     public SudokuManager sudokuManager;
 
@@ -37,8 +38,7 @@ public class TikTokReceiver : MonoBehaviour
     private void OnDestroy()
     {
         btnConnect.onClick.RemoveListener(OnClick_Connect);
-        if (!TikTokLiveManager.Exists)
-            return;
+        if (!TikTokLiveManager.Exists) return;
         mgr.OnConnected -= ConnectStatusChange;
         mgr.OnDisconnected -= ConnectStatusChange;
         mgr.OnChatMessage -= OnComment;
@@ -70,20 +70,25 @@ public class TikTokReceiver : MonoBehaviour
         sudokuManager?.ProcessInput(comment.Sender.UniqueId, comment.Message);
     }
 
-    private void RequestImage(Image img, Picture picture, string uniqueID)
+    private void RequestImage(UIImg img, TikTokPic picture, string userId)
     {
         if (img == null || picture == null) return;
 
-        Dispatcher.RunOnMainThread(() =>
+        mgr.RequestSprite(picture, spr =>
         {
-            mgr.RequestSprite(picture, spr =>
+            if (spr != null)
             {
-                if (spr != null)
-                {
-                    img.sprite = spr;
-                    ProfileImageCache.Store(uniqueID, spr);
-                }
-            });
+                // assign to the EXACT tile’s image
+                img.sprite = spr;
+                img.preserveAspect = true;
+
+                // store in cache for next tiles
+                ProfileImageCache.Store(userId, spr);
+            }
+            else
+            {
+                Debug.Log($"Failed to load profile image for {userId}");
+            }
         });
     }
 

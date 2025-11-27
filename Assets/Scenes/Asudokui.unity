@@ -12645,6 +12645,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   inputField: {fileID: 1755580656}
   sudokuManager: {fileID: 1368781340}
+  meSprite: {fileID: 21300000, guid: 18f4ec4855c04774fa7a7b37e00e5455, type: 3}
 --- !u!114 &1368781345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16567,7 +16568,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: '{0} joined the stream'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 8af32ff4c94d72a4ab2c8be310b33f6f, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
@@ -16631,7 +16632,7 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
+  m_hasFontAssetChanged: 1
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!222 &2071941064
@@ -16752,8 +16753,8 @@ MonoBehaviour:
     EnableCompression: 0
     ClientLanguage: en-US
     SocketBufferSize: 500000
-    RetryOnConnectionFailure: 1
-    SkipRoomInfo: 0
+    RetryOnConnectionFailure: 0
+    SkipRoomInfo: 1
     HandleExistingMessagesOnConnect: 1
     DownloadGiftInfo: 0
     SigningKey: 

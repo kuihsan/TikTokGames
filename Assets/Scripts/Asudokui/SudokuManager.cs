@@ -362,7 +362,7 @@ public class SudokuManager : MonoBehaviour
             if (ProfileImageCache.TryGetSprite(top[2].name, out Sprite medalSprite))
             {
                 bronzePlayerImage.sprite = medalSprite;
-                bronzePlayerImage.color= Color.white;
+                bronzePlayerImage.color = Color.white;
             }
         }
         goldPlayerNameTMP.transform.DOScale(1.2f, 0.4f).SetLoops(2, LoopType.Yoyo);

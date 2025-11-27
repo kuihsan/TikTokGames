@@ -15,6 +15,7 @@ public class AsudokuiInput : MonoBehaviour
 {
     public TMP_InputField inputField;
     public SudokuManager sudokuManager;
+    public Sprite meSprite;
 
     void Start()
     {
@@ -35,5 +36,6 @@ public class AsudokuiInput : MonoBehaviour
     void ProcessCommand(string input, string username)
     {
         sudokuManager.ProcessInput("Me",input);
+        ProfileImageCache.Store("Me", meSprite);
     }
 }
