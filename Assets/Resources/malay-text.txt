@@ -382,7 +382,6 @@ barik
 baris
 barli
 baron
-barua
 baruh
 barus
 barut
@@ -2881,7 +2880,6 @@ mekap
 mekar
 melur
 memar
-memek
 merah
 merak
 mercu
@@ -3687,7 +3685,6 @@ rodan
 rodat
 rodok
 rogoh
-rogol
 rojak
 rojol
 roket
@@ -4420,7 +4417,6 @@ tetal
 tetap
 tetar
 tetas
-tetek
 tetes
 tewas
 teyan
@@ -4489,7 +4485,6 @@ tolak
 tolap
 toleh
 tolok
-tolol
 toman
 tonik
 tonil
@@ -4659,7 +4654,6 @@ wakaf
 wakil
 waktu
 walau
-waltz
 wangi
 warak
 waran

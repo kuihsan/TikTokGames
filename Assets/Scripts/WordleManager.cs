@@ -1,4 +1,4 @@
-using DG.Tweening;
+﻿using DG.Tweening;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -11,6 +11,7 @@ public class WordleManager : MonoBehaviour
     public TMP_InputField inputField;
     public RectTransform rowParent;
     public GameObject tilePrefab;
+    public Sprite meSprite;
     [SerializeField] private AudioSource winSFX;
     [SerializeField] private TMP_Text answerTMP;
     [SerializeField] private TMP_Text feedBackTMP;
@@ -19,6 +20,8 @@ public class WordleManager : MonoBehaviour
     [SerializeField] private GameObject winnerPanel;
     [SerializeField] private RectTransform winnerImgRect;
     [SerializeField] private Image winnerIMG;
+    [SerializeField] private Image[] keyboardIMGs;
+
 
     private bool inputActive;
     private string answer;
@@ -40,6 +43,7 @@ public class WordleManager : MonoBehaviour
     {
         inputActive = true;
         answer = MalayDictionary.GetRandomWord();
+        ResetKeyboardColors();
         Debug.Log("NEW ANSWER: " + answer);
         answerTMP.text = "NEW ANSWER: " + answer;
         feedBackTMP.text = "Perkataan baru!";
@@ -97,20 +101,8 @@ public class WordleManager : MonoBehaviour
     public void SubmitWord()
     {
         string guess = inputField.text.ToLower().Trim();
-
-        if (guess.Length != 5)
-        {
-            Debug.Log("Word must be 5 letters.");
-            return;
-        }
-
-        if (!MalayDictionary.Words.Contains(guess))
-        {
-            Debug.Log("Word not in dictionary.");
-            return;
-        }
-
-        ProcessGuess(guess, "Me");
+        ProfileImageCache.Store("Me", meSprite);
+        ReceiveViewerGuess(guess, "Me");
         inputField.text = "";
     }
 
@@ -122,6 +114,7 @@ public class WordleManager : MonoBehaviour
         if (inputActive)
         {
             StartCoroutine(DisplayGuess(guess, user));
+            UpdateKeyboardColors(guess);
             if (guess == answer)
             {
                 winnerNameTMP.text = user;
@@ -139,6 +132,39 @@ public class WordleManager : MonoBehaviour
                 StartCoroutine(IEOnComplete());
             }
             row++;
+        }
+    }
+    public void UpdateKeyboardColors(string guess)
+    {
+        foreach (char c in guess.ToLower())
+        {
+            if (c < 'a' || c > 'z')
+                continue; // skip invalid characters
+
+            int index = c - 'a';          // map 'a' → 0, 'b' → 1, etc.
+            Image keyImg = keyboardIMGs[index];
+
+            if (keyImg == null)
+                continue;
+
+            // If letter is in answer → green
+            if (answer.Contains(c.ToString()))
+            {
+                keyImg.color = Color.green;
+            }
+            else
+            {
+                // Letter not in answer → grey
+                keyImg.color = Color.grey;
+            }
+        }
+    }
+    public void ResetKeyboardColors()
+    {
+        foreach (Image img in keyboardIMGs)
+        {
+            if (img != null)
+                img.color = Color.white;
         }
     }
 

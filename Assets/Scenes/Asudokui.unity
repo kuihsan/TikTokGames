@@ -16748,7 +16748,7 @@ MonoBehaviour:
   settings:
     Timeout: 20
     ReconnectInterval: 1
-    PollingInterval: 2
+    PollingInterval: 1
     EnableCompression: 0
     ClientLanguage: en-US
     SocketBufferSize: 500000
