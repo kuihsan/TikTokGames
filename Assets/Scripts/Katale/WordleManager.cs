@@ -34,6 +34,8 @@ public class WordleManager : MonoBehaviour
         //ProfileImageCache.Clear();
         StartNewRound();
         winnerPanel.SetActive(false);
+        if (inputField != null)
+            inputField.onSubmit.AddListener(OnInputSubmitted);
     }
 
     // ----------------------------------------------------------
@@ -105,7 +107,13 @@ public class WordleManager : MonoBehaviour
         ReceiveViewerGuess(guess, "Me");
         inputField.text = "";
     }
-
+    public void OnInputSubmitted(string userInput)
+    {
+        _ = userInput.Trim().ToUpper();
+        SubmitWord();
+        inputField.text = "";
+        inputField.ActivateInputField();
+    }
     // ----------------------------------------------------------
     // PROCESS GUESS
     // ----------------------------------------------------------
