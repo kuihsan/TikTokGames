@@ -639,9 +639,10 @@ MonoBehaviour:
   answerTMP: {fileID: 1294861388}
   feedBackTMP: {fileID: 1196162285}
   winnerNameTMP: {fileID: 1269140457}
-  winnerPanel: {fileID: 1898660610}
+  titleTMP: {fileID: 762131449}
   playerSlider: []
   winnerIMG: {fileID: 1258288036}
+  winnerPanel: {fileID: 1898660610}
   sliderPrefab: {fileID: 5859901953631021109, guid: 16e7c2a55385cc44abdfc5611fc2ff0f, type: 3}
   answer: []
 --- !u!114 &196126392
@@ -2117,12 +2118,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 80
+  m_fontSize: 66.25
   m_fontSizeBase: 80
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 20
+  m_fontSizeMax: 80
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 1024

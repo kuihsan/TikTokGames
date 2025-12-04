@@ -128,16 +128,8 @@ public class WordleManager : MonoBehaviour
                 winnerNameTMP.text = user;
                 winnerWordTMP.text = $"Perkataan: {guess.ToUpper()}";
                 inputActive = false;
-                if (ProfileImageCache.TryGetSprite(user, out Sprite userSprite))
-                {
-                    winnerIMG.sprite = userSprite;
-                }
-                else
-                {
-                    winnerIMG.sprite = null;
-                }
                 feedBackTMP.text = $"{user} WINS! The word was {answer}";
-                StartCoroutine(IEOnComplete());
+                StartCoroutine(IEOnComplete(user));
             }
             row++;
         }
@@ -176,8 +168,16 @@ public class WordleManager : MonoBehaviour
         }
     }
 
-    IEnumerator IEOnComplete()
+    IEnumerator IEOnComplete(string user)
     {
+        Sprite currentSprite = null;
+        while (currentSprite == null)
+        {
+            ProfileImageCache.TryGetSprite(user, out Sprite userSprite);
+            currentSprite = userSprite;
+            yield return null; // wait until sprite is cached
+        }
+        winnerIMG.sprite = currentSprite;
         winnerPanel.SetActive(true);
         PlayWinnerSequence();
         yield return new WaitForSeconds(6f);

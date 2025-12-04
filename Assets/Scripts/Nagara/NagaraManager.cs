@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 
 public class NagaraManager : MonoBehaviour
 {
@@ -14,9 +15,10 @@ public class NagaraManager : MonoBehaviour
     [SerializeField] private TMP_Text answerTMP;
     [SerializeField] private TMP_Text feedBackTMP;
     [SerializeField] private TMP_Text winnerNameTMP;
-    [SerializeField] private GameObject winnerPanel;
+    [SerializeField] private TMP_Text titleTMP;
     [SerializeField] private List<PlayerUI> playerSlider;
     [SerializeField] private Image winnerIMG;
+    [SerializeField] private GameObject winnerPanel;
     [SerializeField] private GameObject sliderPrefab;
 
 
@@ -56,7 +58,7 @@ public class NagaraManager : MonoBehaviour
 
         // Display them for debugging
         answerTMP.text = "Valid answers:\n" + string.Join(", ", answer);
-
+        titleTMP.text = $"Name a country that starts with {letters[index].ToString().ToUpper()}.";
         guessQueue.Clear();
     }
 
@@ -149,6 +151,7 @@ public class NagaraManager : MonoBehaviour
             userToSlider[user] = sliderIndex;
             ui.handleImage.sprite = currentSprite;
             ui.handleImage.preserveAspect = true;
+            ui.playerTMP.text = user;
 
         }
         else
@@ -156,8 +159,11 @@ public class NagaraManager : MonoBehaviour
             sliderIndex = userToSlider[user];
         }
 
-        // Increase slider value
-        playerSlider[sliderIndex].slider.value += 1f / answer.Count;
+        float increase = 1f / answer.Count;
+        float newValue = playerSlider[sliderIndex].slider.value + increase;
+
+        // Animate with DOTween
+        playerSlider[sliderIndex].slider.DOValue(newValue, 0.35f).SetEase(Ease.OutBack);
         feedBackTMP.text = $"{user} guessed '{guess}'";
     }
 
