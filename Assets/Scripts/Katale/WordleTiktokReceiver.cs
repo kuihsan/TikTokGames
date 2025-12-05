@@ -1,11 +1,7 @@
 ﻿using System.Collections;
-using System.Xml;
 using TikTokLiveSharp.Client;
 using TikTokLiveSharp.Events;
-using TikTokLiveSharp.Events.Objects;
-using TikTokLiveSharp.Models.Protobuf.Objects;
 using TikTokLiveUnity;
-using TikTokLiveUnity.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -62,10 +58,10 @@ public class WordleTiktokReceiver : MonoBehaviour
         if (comment == null || comment.Sender == null)
             return;
 
-   
+
         // Display message in chat feed
         DisplayChatComment(comment, comment.Sender.UniqueId);
-       
+
         // ✔ USE UNIQUE ID
         string uniqueID = comment.Sender.UniqueId;
         string rawMessage = comment.Message.Trim().ToLower();
@@ -74,7 +70,7 @@ public class WordleTiktokReceiver : MonoBehaviour
         string cleanMessage = FilterToLetters(rawMessage);
 
         // Only process valid 5 letter guesses
-        if (cleanMessage.Length == 5 )
+        if (cleanMessage.Length == 5)
         {
             wordleManager.ReceiveViewerGuess(cleanMessage, uniqueID);
         }

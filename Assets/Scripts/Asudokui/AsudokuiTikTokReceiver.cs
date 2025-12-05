@@ -1,9 +1,7 @@
 using System.Collections;
 using TikTokLiveSharp.Client;
 using TikTokLiveSharp.Events;
-using TikTokLiveSharp.Events.Objects;
 using TikTokLiveUnity;
-using TikTokLiveUnity.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
