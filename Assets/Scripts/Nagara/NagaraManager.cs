@@ -19,8 +19,10 @@ public class NagaraManager : MonoBehaviour
     [SerializeField] private List<PlayerUI> playerSlider;
     [SerializeField] private Image winnerIMG;
     [SerializeField] private GameObject winnerPanel;
+    [SerializeField] private RectTransform winnerImgRect;
     [SerializeField] private GameObject sliderPrefab;
     [SerializeField] private TMP_Text timerTMP;
+    [SerializeField] private AudioSource winSFX;
     [SerializeField] private float roundDuration = 30f;
 
     private float timer;
@@ -28,7 +30,7 @@ public class NagaraManager : MonoBehaviour
     private bool inputActive;
     private List<string> answer;
     private Queue<(string guess, string user)> guessQueue = new Queue<(string, string)>();
-    private Dictionary<string, int> userToSlider = new Dictionary<string, int>();
+    private Dictionary<string, PlayerUI> userToUI = new Dictionary<string, PlayerUI>();
     private Dictionary<string, HashSet<string>> userGuesses = new Dictionary<string, HashSet<string>>();
 
     void Start()
@@ -54,35 +56,44 @@ public class NagaraManager : MonoBehaviour
 
             if (timer <= 0)
             {
-                EndRound();
+                StartCoroutine(IEShowWinner());//end round
             }
         }
     }
 
     void StartNewRound()
     {
+        StopAllCoroutines();
+
+        // Destroy UI of previous round
         ClearBoard();
+
+        // Reset internal round state
+        winnerPanel.SetActive(false);
         inputActive = true;
         roundActive = true;
-
         timer = roundDuration;
         timerTMP.text = timer.ToString("0");
 
+        // Pick a new letter and answers
         string letters = "abcdefghijklmnopqrstuvwxyz";
         int index = Random.Range(0, letters.Length);
 
         answer = countryDictionary.GetStartCountry(letters[index].ToString());
 
+        feedBackTMP.text = "New Round Started!";
         answerTMP.text = "Valid answers:\n" + string.Join(", ", answer);
-        titleTMP.text = $"Name a country that starts with {letters[index].ToString().ToUpper()}.";
+        titleTMP.text = $"City or country that starts with {letters[index].ToString().ToUpper()}.";
 
+        // Clear guess queue
         guessQueue.Clear();
 
-        // Reset all data
+        // Clear internal player data (after destroying UI)
         userGuesses.Clear();
-        userToSlider.Clear();
+        userToUI.Clear();
         playerSlider.Clear();
     }
+
 
 
     public void ClearBoard()
@@ -116,7 +127,7 @@ public class NagaraManager : MonoBehaviour
 
         if (!CountryDictionary.country.Contains(word))
         {
-            feedBackTMP.text = $"{username} entered invalid country '{word}'";
+            feedBackTMP.text = $"{username} entered invalid Name '{word.ToUpper()}'";
             return;
         }
 
@@ -130,7 +141,7 @@ public class NagaraManager : MonoBehaviour
         // Must be part of the valid list
         if (!answer.Contains(guess))
         {
-            feedBackTMP.text = $"{user} guessed '{guess}' but it doesn't start with the round letter!";
+            feedBackTMP.text = $"{user} guessed '{guess.ToUpper()}' but it doesn't start with the round letter!";
             return;
         }
 
@@ -140,7 +151,7 @@ public class NagaraManager : MonoBehaviour
 
         if (userGuesses[user].Contains(guess))
         {
-            feedBackTMP.text = $"{user} already guessed '{guess}'!";
+            feedBackTMP.text = $"{user} already guessed '{guess.ToUpper()}'!";
             return;
         }
 
@@ -155,40 +166,45 @@ public class NagaraManager : MonoBehaviour
 
     IEnumerator DisplayGuess(string guess, string user)
     {
+        if (!roundActive) yield break;
 
-        Sprite currentSprite = null;
-        while (currentSprite == null)
+        // Load sprite (remove loop, not safe)
+        ProfileImageCache.TryGetSprite(user, out Sprite currentSprite);
+
+        PlayerUI ui;
+
+        // Create UI for new player
+        if (!userToUI.ContainsKey(user))
         {
-            ProfileImageCache.TryGetSprite(user, out Sprite userSprite);
-            currentSprite = userSprite;
-            yield return null;
-        }
-        int sliderIndex;
-        if (!userToSlider.ContainsKey(user))
-        {
-            // Instantiate slider prefab for the player
             GameObject sliderGO = Instantiate(sliderPrefab, sliderParent);
-            PlayerUI ui = sliderGO.GetComponent<PlayerUI>();
+            ui = sliderGO.GetComponent<PlayerUI>();
+
+            userToUI[user] = ui;
             playerSlider.Add(ui);
-            sliderIndex = playerSlider.Count - 1;
-            userToSlider[user] = sliderIndex;
+
+            ui.backgroundImage.color = Random.ColorHSV(0f, 1f, 0.4f, 0.7f, 0.9f, 1f);
             ui.handleImage.sprite = currentSprite;
             ui.handleImage.preserveAspect = true;
             ui.playerTMP.text = user;
-
         }
         else
         {
-            sliderIndex = userToSlider[user];
+            ui = userToUI[user];
+            ui.handleImage.sprite = currentSprite;
         }
 
-        float increase = 1f / answer.Count;
-        float newValue = playerSlider[sliderIndex].slider.value + increase;
+        // Increase value
+        float increase = 3f / roundDuration;
+        float newValue = ui.slider.value + increase;
 
-        // Animate with DOTween
-        playerSlider[sliderIndex].slider.DOValue(newValue, 0.35f).SetEase(Ease.OutBack).OnComplete(() => SortPlayerSliders());
-        feedBackTMP.text = $"{user} guessed '{guess}'";
+        ui.slider
+            .DOValue(newValue, 0.35f)
+            .SetEase(Ease.OutBack)
+            .OnComplete(SortPlayerSliders);
+
+        feedBackTMP.text = $"{user} guessed '{guess.ToUpper()}'";
     }
+
     void SortPlayerSliders()
     {
         // Sort list by highest slider value
@@ -200,7 +216,7 @@ public class NagaraManager : MonoBehaviour
             playerSlider[i].transform.SetSiblingIndex(i);
         }
     }
-    void EndRound()
+    IEnumerator IEShowWinner()
     {
         roundActive = false;
         inputActive = false;
@@ -208,30 +224,49 @@ public class NagaraManager : MonoBehaviour
 
         if (playerSlider.Count == 0)
         {
+            winnerIMG.sprite = meSprite;
             winnerNameTMP.text = "No winners!";
-            winnerPanel.SetActive(true);
-            return;
         }
-
-        // Find highest slider value
-        float highest = -1f;
-        PlayerUI winner = null;
-
-        foreach (var p in playerSlider)
+        else
         {
-            if (p.slider.value > highest)
+            float highest = -1f;
+            PlayerUI winner = null;
+
+            foreach (var p in playerSlider)
             {
-                highest = p.slider.value;
-                winner = p;
+                if (p.slider.value > highest)
+                {
+                    highest = p.slider.value;
+                    winner = p;
+                }
             }
+            winnerNameTMP.text = $"{winner.playerTMP.text} Wins!";
+            winnerIMG.sprite = winner.handleImage.sprite;
+            winnerIMG.preserveAspect = true;
         }
-
-        // Show winner panel
-        winnerNameTMP.text = $"{winner.playerTMP.text} Wins!";
-        winnerIMG.sprite = winner.handleImage.sprite;
-        winnerIMG.preserveAspect = true;
-
         winnerPanel.SetActive(true);
+        PlayWinnerSequence();
+        yield return new WaitForSeconds(3f);
+        StartNewRound();
     }
+    void PlayWinnerSequence()
+    {
+        Sequence seq = DOTween.Sequence();
+        winnerImgRect.anchoredPosition = new Vector2(0, -1600f);
+        seq.Append(
+            winnerImgRect.DOAnchorPosY(250f, 1.7f)
+            .SetEase(Ease.OutBounce)
+        );
 
+        // Slight pop animation
+        seq.Append(
+            winnerImgRect.DOScale(1.2f, 0.4f)
+            .SetLoops(2, LoopType.Yoyo)
+        );
+
+        seq.AppendCallback(() =>
+        {
+            winSFX.Play();
+        });
+    }
 }

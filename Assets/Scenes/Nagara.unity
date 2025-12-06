@@ -644,9 +644,11 @@ MonoBehaviour:
   playerSlider: []
   winnerIMG: {fileID: 1258288036}
   winnerPanel: {fileID: 1898660610}
+  winnerImgRect: {fileID: 1258288035}
   sliderPrefab: {fileID: 5859901953631021109, guid: 16e7c2a55385cc44abdfc5611fc2ff0f, type: 3}
   timerTMP: {fileID: 1177916642}
-  roundDuration: 30
+  winSFX: {fileID: 178688741}
+  roundDuration: 60
 --- !u!114 &196126392
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3546,7 +3548,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -318, y: 675.18}
+  m_AnchoredPosition: {x: 0, y: 675.18}
   m_SizeDelta: {x: 200, y: 154.47}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1177916642
@@ -3569,7 +3571,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 30
+  m_text: 60
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8af32ff4c94d72a4ab2c8be310b33f6f, type: 2}
   m_sharedMaterial: {fileID: 5089333479428029518, guid: 8af32ff4c94d72a4ab2c8be310b33f6f, type: 2}
@@ -3777,7 +3779,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -419.3}
+  m_AnchoredPosition: {x: 0, y: -533.31}
   m_SizeDelta: {x: 875, y: 96.61}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1199860787
@@ -4089,8 +4091,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1359.31, y: 230.26}
-  m_SizeDelta: {x: 410.62, y: 145.12}
+  m_AnchoredPosition: {x: 1215.2407, y: 511}
+  m_SizeDelta: {x: 800, y: 140}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1294861388
 MonoBehaviour:
@@ -4139,8 +4141,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 50
-  m_fontSizeBase: 50
+  m_fontSize: 30
+  m_fontSizeBase: 30
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -5321,7 +5323,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Perkataan: LIMAU'
+  m_text: Winner!
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8af32ff4c94d72a4ab2c8be310b33f6f, type: 2}
   m_sharedMaterial: {fileID: 5089333479428029518, guid: 8af32ff4c94d72a4ab2c8be310b33f6f, type: 2}
@@ -5348,7 +5350,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 52.05
+  m_fontSize: 54.65
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1

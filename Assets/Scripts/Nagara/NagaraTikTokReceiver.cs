@@ -62,35 +62,13 @@ public class NagaraTiktokReceiver : MonoBehaviour
         // Display message in chat feed
         DisplayChatComment(comment, comment.Sender.UniqueId);
 
-        // ✔ USE UNIQUE ID
+        //  USE UNIQUE ID
         string uniqueID = comment.Sender.UniqueId;
-        string rawMessage = comment.Message.Trim().ToLower();
+        string rawMessage = comment.Message.ToLower();
 
-        // Clean message (remove emojis, symbols)
-        string cleanMessage = FilterToLetters(rawMessage);
-
-        // Only process valid 5 letter guesses
-        if (cleanMessage.Length == 5)
-        {
-            nagaraManager.ReceiveViewerGuess(cleanMessage, uniqueID);
-        }
+        nagaraManager.ReceiveViewerGuess(rawMessage, uniqueID);
     }
 
-    // ------------------------------------------------------
-    // CLEAN STRING TO LETTERS ONLY (WORDLE-SAFE)
-    // ------------------------------------------------------
-    private string FilterToLetters(string input)
-    {
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
-
-        foreach (char c in input)
-        {
-            if (char.IsLetter(c))
-                sb.Append(c);
-        }
-
-        return sb.ToString();
-    }
 
     // ------------------------------------------------------
     // DISPLAY CHAT MESSAGE + LOAD PROFILE IMAGE
@@ -108,14 +86,14 @@ public class NagaraTiktokReceiver : MonoBehaviour
 
         Destroy(instance, timeToLive);
 
-        // ✔ Check cache first
+        // Check cache first
         if (ProfileImageCache.TryGetSprite(uniqueID, out Sprite cached))
         {
             profileImgComponent.sprite = cached;
             return;
         }
 
-        // ✔ Request only once
+        // Request only once
         RequestImage(profileImgComponent, comment.Sender.AvatarThumbnail, uniqueID);
     }
 

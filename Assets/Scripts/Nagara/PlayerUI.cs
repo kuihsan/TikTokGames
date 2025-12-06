@@ -6,5 +6,6 @@ public class PlayerUI : MonoBehaviour
 {
     public Slider slider;
     public Image handleImage; // <-- user profile image goes here
+    public Image backgroundImage;
     public TMP_Text playerTMP;
 }
