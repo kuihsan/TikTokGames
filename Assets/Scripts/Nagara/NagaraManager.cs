@@ -1,6 +1,7 @@
 using DG.Tweening;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -32,7 +33,7 @@ public class NagaraManager : MonoBehaviour
     private Queue<(string guess, string user)> guessQueue = new Queue<(string, string)>();
     private Dictionary<string, PlayerUI> userToUI = new Dictionary<string, PlayerUI>();
     private Dictionary<string, HashSet<string>> userGuesses = new Dictionary<string, HashSet<string>>();
-
+    private List<char> shuffledLetters = new List<char>();
     void Start()
     {
         StartNewRound();
@@ -76,14 +77,12 @@ public class NagaraManager : MonoBehaviour
         timerTMP.text = timer.ToString("0");
 
         // Pick a new letter and answers
-        string letters = "abcdefghijklmnopqrstuvwxyz";
-        int index = Random.Range(0, letters.Length);
-
-        answer = countryDictionary.GetStartCountry(letters[index].ToString());
+        char letter = GetNextLetter();
+        answer = countryDictionary.GetStartCountry(letter.ToString());
 
         feedBackTMP.text = "New Round Started!";
         answerTMP.text = "Valid answers:\n" + string.Join(", ", answer);
-        titleTMP.text = $"City or country that starts with {letters[index].ToString().ToUpper()}.";
+        titleTMP.text = $"City or country that starts with {letter.ToString().ToUpper()}.";
 
         // Clear guess queue
         guessQueue.Clear();
@@ -94,7 +93,25 @@ public class NagaraManager : MonoBehaviour
         playerSlider.Clear();
     }
 
+    private void ShuffleLetters()
+    {
+        shuffledLetters = "abcdefghijklmnopqrstuvwxyz".ToCharArray().ToList();
 
+        for (int i = shuffledLetters.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (shuffledLetters[i], shuffledLetters[j]) = (shuffledLetters[j], shuffledLetters[i]);
+        }
+    }
+    private char GetNextLetter()
+    {
+        if (shuffledLetters.Count == 0)
+            ShuffleLetters();
+
+        char letter = shuffledLetters[0];
+        shuffledLetters.RemoveAt(0);
+        return letter;
+    }
 
     public void ClearBoard()
     {
@@ -168,9 +185,15 @@ public class NagaraManager : MonoBehaviour
     {
         if (!roundActive) yield break;
 
-        // Load sprite (remove loop, not safe)
-        ProfileImageCache.TryGetSprite(user, out Sprite currentSprite);
-
+        // Load sprite
+        Sprite currentSprite = null;
+        while (currentSprite == null)
+        {
+            if (!roundActive) yield break;
+            ProfileImageCache.TryGetSprite(user, out Sprite userSprite);
+            currentSprite = userSprite;
+            yield return null; // wait until sprite is cached
+        }
         PlayerUI ui;
 
         // Create UI for new player

@@ -39,7 +39,7 @@ public class LeaderboardManager : MonoBehaviour
         int rank = 1;
         foreach (var entry in ranked)
         {
-            text += $"{rank}. {entry.Key} — {entry.Value} pts\n";
+            text += $"{rank}. {entry.Key} — {entry.Value}pts\n";
             rank++;
         }
 

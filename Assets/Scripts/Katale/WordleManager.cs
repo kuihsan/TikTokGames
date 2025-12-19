@@ -125,6 +125,7 @@ public class WordleManager : MonoBehaviour
             UpdateKeyboardColors(guess);
             if (guess == answer)
             {
+                LeaderboardManager.Instance.AddScore(user, 1);
                 winnerNameTMP.text = user;
                 winnerWordTMP.text = $"Perkataan: {guess.ToUpper()}";
                 inputActive = false;

@@ -4,11 +4,23 @@ using UnityEngine;
 public class CountryDictionary : MonoBehaviour
 {
     public static List<string> country = new List<string>();
+    private string CountryFilePath => System.IO.Path.Combine(Application.persistentDataPath, "country-text.txt");
 
     void Awake()
     {
-        TextAsset txt = Resources.Load<TextAsset>("country-text");
-        string[] lines = txt.text.Split('\n');
+        if (!System.IO.File.Exists(CountryFilePath))
+        {
+            // First run → copy default from Resources
+            TextAsset defaultTxt = Resources.Load<TextAsset>("country-text");
+            System.IO.File.WriteAllText(CountryFilePath, defaultTxt.text);
+        }
+
+        LoadCountries();
+    }
+
+    void LoadCountries()
+    {
+        string[] lines = System.IO.File.ReadAllLines(CountryFilePath);
 
         country.Clear();
 
@@ -18,7 +30,8 @@ public class CountryDictionary : MonoBehaviour
             if (!string.IsNullOrWhiteSpace(word))
                 country.Add(word);
         }
-        Debug.Log($"All Country Loaded. Start with {country[0]}");
+
+        Debug.Log($"Countries Loaded From External File. Start with: {country[0]}");
     }
 
     // -----------------------------------------------------
