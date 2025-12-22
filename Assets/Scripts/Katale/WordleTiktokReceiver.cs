@@ -61,36 +61,9 @@ public class WordleTiktokReceiver : MonoBehaviour
 
         // Display message in chat feed
         DisplayChatComment(comment, comment.Sender.UniqueId);
-
-        // ✔ USE UNIQUE ID
-        string uniqueID = comment.Sender.UniqueId;
-        string rawMessage = comment.Message.Trim().ToLower();
-
-        // Clean message (remove emojis, symbols)
-        string cleanMessage = FilterToLetters(rawMessage);
-
-        // Only process valid 5 letter guesses
-        if (cleanMessage.Length == 5)
-        {
-            wordleManager.ReceiveViewerGuess(cleanMessage, uniqueID);
-        }
+        wordleManager.ReceiveViewerGuess(comment.Message, comment.Sender.UniqueId); 
     }
 
-    // ------------------------------------------------------
-    // CLEAN STRING TO LETTERS ONLY (WORDLE-SAFE)
-    // ------------------------------------------------------
-    private string FilterToLetters(string input)
-    {
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
-
-        foreach (char c in input)
-        {
-            if (char.IsLetter(c))
-                sb.Append(c);
-        }
-
-        return sb.ToString();
-    }
 
     // ------------------------------------------------------
     // DISPLAY CHAT MESSAGE + LOAD PROFILE IMAGE

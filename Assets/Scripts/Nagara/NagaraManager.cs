@@ -263,6 +263,7 @@ public class NagaraManager : MonoBehaviour
                     winner = p;
                 }
             }
+            LeaderboardManager.Instance.AddScore(winner.playerTMP.text, 1);
             winnerNameTMP.text = $"{winner.playerTMP.text} Wins!";
             winnerIMG.sprite = winner.handleImage.sprite;
             winnerIMG.preserveAspect = true;
