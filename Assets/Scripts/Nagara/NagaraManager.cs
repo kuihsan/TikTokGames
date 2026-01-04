@@ -278,7 +278,7 @@ public class NagaraManager : MonoBehaviour
         Sequence seq = DOTween.Sequence();
         winnerImgRect.anchoredPosition = new Vector2(0, -1600f);
         seq.Append(
-            winnerImgRect.DOAnchorPosY(250f, 1.7f)
+            winnerImgRect.DOAnchorPosY(0f, 1.7f)
             .SetEase(Ease.OutBounce)
         );
 

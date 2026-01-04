@@ -3,26 +3,24 @@ using UnityEngine;
 
 public class CountryDictionary : MonoBehaviour
 {
-    public static List<string> country = new List<string>();
-    private string CountryFilePath => System.IO.Path.Combine(Application.persistentDataPath, "country-text.txt");
+    public static readonly List<string> country = new List<string>();
 
     void Awake()
     {
-        if (!System.IO.File.Exists(CountryFilePath))
+        if (country.Count > 0)
+            return;
+
+        TextAsset txt = Resources.Load<TextAsset>("country-text");
+        if (txt == null)
         {
-            // First run → copy default from Resources
-            TextAsset defaultTxt = Resources.Load<TextAsset>("country-text");
-            System.IO.File.WriteAllText(CountryFilePath, defaultTxt.text);
+            Debug.LogError("country-text not found in Resources.");
+            return;
         }
 
-        LoadCountries();
-    }
-
-    void LoadCountries()
-    {
-        string[] lines = System.IO.File.ReadAllLines(CountryFilePath);
-
-        country.Clear();
+        string[] lines = txt.text.Split(
+            new[] { '\n', '\r' },
+            System.StringSplitOptions.RemoveEmptyEntries
+        );
 
         foreach (string line in lines)
         {
@@ -31,17 +29,13 @@ public class CountryDictionary : MonoBehaviour
                 country.Add(word);
         }
 
-        Debug.Log($"Countries Loaded From External File. Start with: {country[0]}");
+        Debug.Log($"All Countries Loaded. Start with {country[0]}");
     }
 
-    // -----------------------------------------------------
-    // Return all countries that start with the given letters
-    // Example: GetRiddle("s")  → Spain, Sweden, Singapore
-    //          GetRiddle("ma") → Malaysia, Madagascar
-    // -----------------------------------------------------
-    public List<string> GetStartCountry(string letter)
+    // Countries that start with given letters
+    public List<string> GetStartCountry(string letters)
     {
-        string prefix = letter.ToLower();
+        string prefix = letters.ToLower();
         List<string> result = new List<string>();
 
         foreach (string c in country)
@@ -49,22 +43,20 @@ public class CountryDictionary : MonoBehaviour
             if (c.StartsWith(prefix))
                 result.Add(c);
         }
-
         return result;
     }
 
-
-    public List<string> GetEndCountry(string letter)
+    // Countries that end with given letters
+    public List<string> GetEndCountry(string letters)
     {
-        string prefix = letter.ToLower();
+        string suffix = letters.ToLower();
         List<string> result = new List<string>();
 
         foreach (string c in country)
         {
-            if (c.EndsWith(prefix))
+            if (c.EndsWith(suffix))
                 result.Add(c);
         }
-
         return result;
     }
 }
