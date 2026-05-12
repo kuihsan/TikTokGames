@@ -993,7 +993,6 @@ kanta
 kanun
 kapah
 kapai
-kapak
 kapal
 kapan
 kapas
@@ -2472,7 +2471,6 @@ simen
 sinai
 sinar
 singa
-singah
 sinis
 siput
 sirah
@@ -2619,7 +2617,6 @@ tarif
 tarik
 taruh
 tasik
-tatau
 tauge
 tauhu
 tauke
