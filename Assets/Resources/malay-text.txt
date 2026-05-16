@@ -2268,7 +2268,6 @@ sakti
 salad
 salah
 salai
-salak
 salam
 salap
 salib
@@ -2659,7 +2658,6 @@ terus
 tesis
 tetak
 tetap
-tetas
 tetes
 tewas
 tiada
