@@ -73,7 +73,7 @@ public class WordleManager : MonoBehaviour
     {
         if (inputActive)
         {
-            word = word.ToLower().Trim();
+            word = word.Replace(" ", "").ToLower().Trim();
 
             if (word.Length != 5)
             {
@@ -106,7 +106,7 @@ public class WordleManager : MonoBehaviour
     // ----------------------------------------------------------
     public void SubmitWord()
     {
-        string guess = inputField.text.ToLower().Trim();
+        string guess = inputField.text.Replace(" ", "").ToLower().Trim();
         ProfileImageCache.Store("Me", meSprite);
         ReceiveViewerGuess(guess, "Me");
         inputField.text = "";
