@@ -19,6 +19,7 @@ public class WordleManager : MonoBehaviour
     [SerializeField] private TMP_Text feedBackTMP;
     [SerializeField] private TMP_Text winnerNameTMP;
     [SerializeField] private TMP_Text winnerWordTMP;
+    [SerializeField] private TMP_Text winnerDefTMP;
     [SerializeField] private GameObject winnerPanel;
     [SerializeField] private RectTransform winnerImgRect;
     [SerializeField] private Image winnerIMG;
@@ -80,7 +81,8 @@ public class WordleManager : MonoBehaviour
                 return;
             }
 
-            if (!MalayDictionary.Words.Contains(word))
+            // Updated to check the Dictionary instead of the List for faster lookup
+            if (!MalayDictionary.WordDefinitions.ContainsKey(word))
             {
                 feedBackTMP.text = $"{username} entered invalid word '{word}'";
                 return;
@@ -116,13 +118,14 @@ public class WordleManager : MonoBehaviour
         inputField.text = "";
         inputField.ActivateInputField();
     }
+
     // ----------------------------------------------------------
     // PROCESS GUESS
     // ----------------------------------------------------------
     void ProcessGuess(string guess, string user)
     {
         if (inputActive)
-        {   
+        {
             popSFX.Play();
             StartCoroutine(DisplayGuess(guess, user));
             UpdateKeyboardColors(guess);
@@ -130,7 +133,11 @@ public class WordleManager : MonoBehaviour
             {
                 LeaderboardManager.Instance.AddScore(user, 1);
                 winnerNameTMP.text = user;
+
+                // Fetch definition and display it on the winner panel
+                string definition = MalayDictionary.GetDefinition(answer);
                 winnerWordTMP.text = $"Perkataan: {guess.ToUpper()}";
+                winnerDefTMP.text = $"Makna: {definition}";
                 inputActive = false;
                 feedBackTMP.text = $"{user} WINS! The word was {answer}";
                 StartCoroutine(IEOnComplete(user));
@@ -138,6 +145,7 @@ public class WordleManager : MonoBehaviour
             row++;
         }
     }
+
     public void UpdateKeyboardColors(string guess)
     {
         foreach (char c in guess.ToLower())
@@ -163,6 +171,7 @@ public class WordleManager : MonoBehaviour
             }
         }
     }
+
     public void ResetKeyboardColors()
     {
         foreach (Image img in keyboardIMGs)
@@ -184,7 +193,10 @@ public class WordleManager : MonoBehaviour
         winnerIMG.sprite = currentSprite;
         winnerPanel.SetActive(true);
         PlayWinnerSequence();
-        yield return new WaitForSeconds(6f);
+
+        // You might want to increase this duration slightly so players have time to read the definition
+        yield return new WaitForSeconds(8f);
+
         winnerPanel.SetActive(false);
         StartNewRound();
     }
@@ -212,6 +224,7 @@ public class WordleManager : MonoBehaviour
             winSFX.Play();
         });
     }
+
     // ----------------------------------------------------------
     // DISPLAY ROW WITH PROFILE IMAGE
     // ----------------------------------------------------------
