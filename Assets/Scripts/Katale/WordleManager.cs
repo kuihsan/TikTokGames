@@ -12,6 +12,8 @@ public class WordleManager : MonoBehaviour
     public RectTransform rowParent;
     public GameObject tilePrefab;
     public Sprite meSprite;
+    [SerializeField] private AudioSource swooshSFX;
+    [SerializeField] private AudioSource popSFX;
     [SerializeField] private AudioSource winSFX;
     [SerializeField] private TMP_Text answerTMP;
     [SerializeField] private TMP_Text feedBackTMP;
@@ -120,7 +122,8 @@ public class WordleManager : MonoBehaviour
     void ProcessGuess(string guess, string user)
     {
         if (inputActive)
-        {
+        {   
+            popSFX.Play();
             StartCoroutine(DisplayGuess(guess, user));
             UpdateKeyboardColors(guess);
             if (guess == answer)
@@ -190,11 +193,14 @@ public class WordleManager : MonoBehaviour
     {
         Sequence seq = DOTween.Sequence();
         winnerImgRect.anchoredPosition = new Vector2(0, -1600f);
+        seq.AppendCallback(() =>
+        {
+            swooshSFX.Play();
+        });
         seq.Append(
-            winnerImgRect.DOAnchorPosY(250f, 1.7f)
+            winnerImgRect.DOAnchorPosY(150f, 1.7f)
             .SetEase(Ease.OutBounce)
         );
-
         // Slight pop animation
         seq.Append(
             winnerImgRect.DOScale(1.2f, 0.4f)
