@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
-public class SudokuManager : MonoBehaviour
+public class SudokuManager : MonoBehaviour, IChatReceiver
 {
     [SerializeField] private GameObject cellPrefab;
     [SerializeField] private Transform gridParent;
@@ -64,7 +64,14 @@ public class SudokuManager : MonoBehaviour
                 cell.col = c;
                 cells[r, c] = cell;
             }
+
+
         }
+    }
+    // IChatReceiver implementation - receive chat from GenericTikTokReceiver
+    public void OnChatReceived(string userId, string message)
+    {
+        ProcessInput(userId, message);
     }
     public void LoadPuzzle()
     {

@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class WordleManager : MonoBehaviour
+public class WordleManager : MonoBehaviour, IChatReceiver
 {
     public MalayDictionary dict;
     public TMP_InputField inputField;
@@ -91,6 +91,12 @@ public class WordleManager : MonoBehaviour
             guessQueue.Enqueue((word, username));
         }
     }
+    // IChatReceiver implementation - receive chat from GenericTikTokReceiver
+    public void OnChatReceived(string userId, string message)
+    {
+        ReceiveViewerGuess(message, userId);
+    }
+    
 
     void Update()
     {

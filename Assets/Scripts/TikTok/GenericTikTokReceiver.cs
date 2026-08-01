@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using TikTokLiveSharp.Client;
 using TikTokLiveSharp.Events;
 using TikTokLiveUnity;
@@ -8,9 +8,16 @@ using UnityEngine.UI;
 using TikTokPic = TikTokLiveSharp.Events.Objects.Picture;
 using UIImg = UnityEngine.UI.Image;
 
-public class WordleTiktokReceiver : MonoBehaviour
+// Generic interface adapters can implement this to receive chat events
+public interface IChatReceiver
 {
-    public WordleManager wordleManager;
+    void OnChatReceived(string userId, string message);
+}
+
+public class GenericTikTokReceiver : MonoBehaviour
+{
+    [Tooltip("A MonoBehaviour that implements IChatReceiver (use an adapter) ")]
+    public MonoBehaviour target;
 
     [Header("StatusPanel")]
     [SerializeField] private TMP_Text txtStatusPanel;
@@ -25,7 +32,8 @@ public class WordleTiktokReceiver : MonoBehaviour
 
     private TikTokLiveManager mgr => TikTokLiveManager.Instance;
 
-    // ------------------------------------------------------
+    private IChatReceiver Receiver => target as IChatReceiver;
+
     private IEnumerator Start()
     {
         btnConnect.onClick.AddListener(OnClick_Connect);
@@ -50,24 +58,18 @@ public class WordleTiktokReceiver : MonoBehaviour
         mgr.OnChatMessage -= OnComment;
     }
 
-    // ------------------------------------------------------
-    // HANDLE CHAT COMMENT
-    // ------------------------------------------------------
     private void OnComment(TikTokLiveClient sender, Chat comment)
     {
         if (comment == null || comment.Sender == null)
             return;
 
-
         // Display message in chat feed
         DisplayChatComment(comment, comment.Sender.UniqueId);
-        wordleManager.ReceiveViewerGuess(comment.Message, comment.Sender.UniqueId); 
+
+        // forward to configured adapter/target
+        Receiver?.OnChatReceived(comment.Sender.UniqueId, comment.Message);
     }
 
-
-    // ------------------------------------------------------
-    // DISPLAY CHAT MESSAGE + LOAD PROFILE IMAGE
-    // ------------------------------------------------------
     private void DisplayChatComment(Chat comment, string uniqueID)
     {
         GameObject instance = Instantiate(rowPrefab);
@@ -81,14 +83,14 @@ public class WordleTiktokReceiver : MonoBehaviour
 
         Destroy(instance, timeToLive);
 
-        // ✔ Check cache first
+        // Check cache first
         if (ProfileImageCache.TryGetSprite(uniqueID, out Sprite cached))
         {
             profileImgComponent.sprite = cached;
             return;
         }
 
-        // ✔ Request only once
+        // Request only once
         RequestImage(profileImgComponent, comment.Sender.AvatarThumbnail, uniqueID);
     }
 
@@ -100,11 +102,8 @@ public class WordleTiktokReceiver : MonoBehaviour
         {
             if (spr != null)
             {
-                // assign to the EXACT tile’s image
                 img.sprite = spr;
                 img.preserveAspect = true;
-
-                // store in cache for next tiles
                 ProfileImageCache.Store(userId, spr);
             }
             else
@@ -114,10 +113,6 @@ public class WordleTiktokReceiver : MonoBehaviour
         });
     }
 
-
-    // ------------------------------------------------------
-    // CONNECT / DISCONNECT BUTTON
-    // ------------------------------------------------------
     private void OnClick_Connect()
     {
         if (mgr.Connected || mgr.Connecting)

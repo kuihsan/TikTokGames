@@ -6,7 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class NagaraManager : MonoBehaviour
+public class NagaraManager : MonoBehaviour, IChatReceiver
 {
 
     public RectTransform sliderParent;
@@ -59,9 +59,16 @@ public class NagaraManager : MonoBehaviour
             {
                 StartCoroutine(IEShowWinner());//end round
             }
+
+
         }
     }
-
+    // IChatReceiver implementation - receive chat from GenericTikTokReceiver
+    public void OnChatReceived(string userId, string message)
+    {
+        // ReceiveViewerGuess already lowercases and validates
+        ReceiveViewerGuess(message, userId);
+    }
     void StartNewRound()
     {
         StopAllCoroutines();
