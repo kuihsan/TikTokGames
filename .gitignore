@@ -75,3 +75,5 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 /[Aa]ssets/Chess
 /[Aa]ssets/Chess.meta
+Assets/StreamingAssets/stockfish.exe
+Assets/StreamingAssets/stockfish.exe.meta
