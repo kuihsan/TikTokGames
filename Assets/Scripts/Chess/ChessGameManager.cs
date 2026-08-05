@@ -301,15 +301,16 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
 
     private void SetPlayerMoveMessage(string userId, string cleanMove, int reward, string label = null)
     {
+        string rewardStr = reward >= 0 ? $"+{reward}" : reward.ToString();
         if (!string.IsNullOrEmpty(lastSpecialMessage))
         {
-            playersMoveTMP.text = lastSpecialMessage + (label != null ? $" ({label})" : "");
-            UnityEngine.Debug.Log(lastSpecialMessage + (label != null ? $" ({label})" : ""));
+            playersMoveTMP.text = lastSpecialMessage + (label != null ? $" ({label}, {rewardStr} points)" : $" ({rewardStr} points)");
+            UnityEngine.Debug.Log(lastSpecialMessage + (label != null ? $" ({label}, {rewardStr} points)" : $" ({rewardStr} points)"));
         }
         else
         {
-            playersMoveTMP.text = $"{userId} played {cleanMove} (+{reward} points)" + (label != null ? $" ({label})" : "");
-            UnityEngine.Debug.Log($"{userId} played {cleanMove} (+{reward} points)" + (label != null ? $" ({label})" : ""));
+            playersMoveTMP.text = $"{userId} played {cleanMove} ({rewardStr} points)" + (label != null ? $" ({label})" : "");
+            UnityEngine.Debug.Log($"{userId} played {cleanMove} ({rewardStr} points)" + (label != null ? $" ({label})" : ""));
         }
     }
     #endregion
@@ -1337,39 +1338,62 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
                 // Compute swing from white perspective (centipawn eval)
                 int pre = preScore ?? 0;
                 int post = postScore ?? 0;
-                int swing = post - pre; // positive = better for white after move
+                int swing = post - pre; // swing from Black's perspective (positive = better for Black)
+                int whiteSwing = -swing; // swing from White's perspective (positive = better for White)
 
-                // Update centipawn loss meter (show magnitude of loss for White)
+                // Update centipawn loss meter
                 UpdateCPLossMeter(swing);
 
                 // Compute material swing (simple piece values) after the move
                 int postMaterial = ComputeMaterialBalance();
                 int materialSwing = postMaterial - preMaterial; // positive = white gained material
 
-                // Determine label, favoring material losses as immediate mistakes/blunders
-                string label = null;
+                // Determine move label
+                string label = "good move"; // default fallback
 
-                // Large material losses override engine-eval-based labels
-                // materialSwing measured in pawn units: -9 = lost queen, -5 = lost rook, -3 = lost minor piece
-                if (materialSwing <= -9) label = "blunder";
-                else if (materialSwing <= -3) label = "mistake";
-                else
+                // Build player's UCI string to compare against engine's bestmove
+                string playerUci = IndexToSquareName(fromSquare) + IndexToSquareName(toSquare);
+                if (promotion != null)
+                    playerUci += char.ToLower(GetPieceChar(promotion.Value));
+
+                bool isBestMove = !string.IsNullOrEmpty(preBestMove) && string.Equals(preBestMove, playerUci, StringComparison.OrdinalIgnoreCase);
+
+                if (isBestMove)
                 {
-                    // Build player's UCI string to compare against engine's bestmove
-                    string playerUci = IndexToSquareName(fromSquare) + IndexToSquareName(toSquare);
-                    if (promotion != null)
-                        playerUci += char.ToLower(GetPieceChar(promotion.Value));
-                    // If player played engine's suggested best move before they moved
-                    if (!string.IsNullOrEmpty(preBestMove) && string.Equals(preBestMove, playerUci, StringComparison.OrdinalIgnoreCase))
-                    {
-                        label = "bookmove";
-                    }
-                    else if (swing <= -300) label = "blunder";
-                    else if (swing <= -100) label = "mistake";
-                    else if (swing >= 150) label = "great move";
+                    label = "best move";
+                }
+                else if (materialSwing <= -9 || whiteSwing <= -300)
+                {
+                    label = "blunder";
+                }
+                else if (materialSwing <= -3 || whiteSwing <= -100)
+                {
+                    label = "mistake";
+                }
+                else if (whiteSwing <= -50)
+                {
+                    label = "inaccuracy";
+                }
+                else if (whiteSwing >= 100)
+                {
+                    label = "great move";
+                }
+                else if (whiteSwing >= -15)
+                {
+                    label = "excellent";
                 }
 
-                int reward = 50;
+                int reward = label switch
+                {
+                    "great move" => 150,
+                    "best move" => 100,
+                    "excellent" => 80,
+                    "good move" => 50,
+                    "inaccuracy" => 10,
+                    "mistake" => 0,
+                    "blunder" => -30,
+                    _ => 50
+                };
                 // Prefer special message (promotion/en-passant). Append label if present
                 SetPlayerMoveMessage(userId, cleanMove, reward, label);
                 AwardScore(userId, reward);
@@ -1416,6 +1440,14 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
 
     private void OnBotMoveReceived(string uciMove)
     {
+        // Capture the pre-move evaluation (from Black's perspective) and material balance
+        int preMaterial = ComputeMaterialBalance();
+        int? preScore = null;
+        lock (evalLock)
+        {
+            preScore = currentEvalScore;
+        }
+
         if (uciMove.Length >= 4)
         {
             int fromSquare = SquareNameToIndex(uciMove.Substring(0, 2));
@@ -1428,38 +1460,124 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
             }
 
             ExecuteMoveOnBoard(fromSquare, toSquare, promotion);
-            // If ExecuteMoveOnBoard set a special message (promotion/en-passant), prefer that. Otherwise show standard bot move text.
+            UnityEngine.Debug.Log($" [BOT MOVE] Stockfish played {uciMove}");
+        }
+
+        // Return turn state to White so the evaluation FEN is generated with White to move,
+        // but keep isProcessingTurn = true so players cannot move until the evaluation completes.
+        if (!gameOver)
+        {
+            isWhiteTurn = true;
+        }
+
+        // Request evaluation of the position after the bot's move
+        bool requested = RequestStockfishEvaluation((postScore, postBestMove) =>
+        {
+            // Calculate swing for Black:
+            // preScore is from Black's perspective, postScore is from White's perspective.
+            int pre = preScore ?? 0;
+            int post = postScore ?? 0;
+            int swing = -post - pre;
+
+            // Update the slider meter
+            UpdateCPLossMeter(swing);
+
+            // Compute material swing from Black's perspective (positive = White gained, negative = Black gained)
+            int postMaterial = ComputeMaterialBalance();
+            int materialSwing = postMaterial - preMaterial;
+            int blackMaterialSwing = -materialSwing;
+
+            // Determine bot move label
+            string label = "good move"; // default fallback
+            if (blackMaterialSwing <= -9 || swing <= -300)
+            {
+                label = "blunder";
+            }
+            else if (blackMaterialSwing <= -3 || swing <= -100)
+            {
+                label = "mistake";
+            }
+            else if (swing <= -50)
+            {
+                label = "inaccuracy";
+            }
+            else if (swing >= 100)
+            {
+                label = "great move";
+            }
+            else if (swing >= -15)
+            {
+                label = "excellent";
+            }
+
+            // Set final text for bot move
+            if (string.IsNullOrEmpty(lastSpecialMessage))
+            {
+                playersMoveTMP.text = $"Stockfish played {uciMove} ({label})";
+            }
+            else
+            {
+                playersMoveTMP.text = lastSpecialMessage + $" ({label})";
+            }
+
+            // Return turn to TikTok Chat and check for checkmate
+            if (!gameOver)
+            {
+                bool whiteInCheck = IsKingInCheck(PieceColor.White);
+                if (whiteInCheck)
+                {
+                    if (!HasAnyLegalMove(PieceColor.White))
+                    {
+                        playersMoveTMP.text = "Stockfish delivered checkmate!";
+                        AwardScore("Stockfish", 1000);
+                        gameOver = true;
+                        isProcessingTurn = false;
+                        isWhiteTurn = false;
+                        return;
+                    }
+                    else
+                    {
+                        playersMoveTMP.text = "Stockfish played and gave check.";
+                    }
+                }
+
+                isProcessingTurn = false;
+            }
+        });
+
+        // Fallback if the evaluation request fails
+        if (!requested)
+        {
             if (string.IsNullOrEmpty(lastSpecialMessage))
             {
                 playersMoveTMP.text = $"Stockfish played {uciMove}";
             }
-            UnityEngine.Debug.Log($" [BOT MOVE] Stockfish played {uciMove}");
-        }
-
-        // Return turn to TikTok Chat
-        // After bot move, check for white being in check or checkmate
-        if (!gameOver)
-        {
-            bool whiteInCheck = IsKingInCheck(PieceColor.White);
-            if (whiteInCheck)
+            else
             {
-                if (!HasAnyLegalMove(PieceColor.White))
-                {
-                    playersMoveTMP.text = "Stockfish delivered checkmate!";
-                    AwardScore("Stockfish", 1000);
-                    gameOver = true;
-                    isProcessingTurn = false;
-                    isWhiteTurn = false;
-                    return;
-                }
-                else
-                {
-                    playersMoveTMP.text = "Stockfish played and gave check.";
-                }
+                playersMoveTMP.text = lastSpecialMessage;
             }
 
-            isWhiteTurn = true;
-            isProcessingTurn = false;
+            if (!gameOver)
+            {
+                bool whiteInCheck = IsKingInCheck(PieceColor.White);
+                if (whiteInCheck)
+                {
+                    if (!HasAnyLegalMove(PieceColor.White))
+                    {
+                        playersMoveTMP.text = "Stockfish delivered checkmate!";
+                        AwardScore("Stockfish", 1000);
+                        gameOver = true;
+                        isProcessingTurn = false;
+                        isWhiteTurn = false;
+                        return;
+                    }
+                    else
+                    {
+                        playersMoveTMP.text = "Stockfish played and gave check.";
+                    }
+                }
+                isProcessingTurn = false;
+            }
         }
     }
 

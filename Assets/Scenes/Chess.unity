@@ -977,7 +977,7 @@ MonoBehaviour:
   highlightPrefab: {fileID: 5859256972722894321, guid: 73e98d2c5fe75274290e4e8478e72a42, type: 3}
   cpSlider: {fileID: 333002434}
   cpLabel: {fileID: 734929327}
-  cpMax: 400
+  cpMax: 1000
   cpAnimDuration: 0.5
   stockfishPath: StreamingAssets/stockfish.exe
   botSkillLevel: 2
