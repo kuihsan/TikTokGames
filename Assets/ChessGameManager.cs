@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using TMPro;
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,6 +19,7 @@ public class ChessPiece
     public bool HasMoved;
 }
 
+
 public class UserStats
 {
     public string Username;
@@ -27,9 +29,11 @@ public class UserStats
 
 public class ChessGameManager : MonoBehaviour, IChatReceiver
 {
+
     public TMP_InputField inputField;
     public Sprite meSprite;
     [SerializeField] private TMP_Text playersMoveTMP;
+
 
     [SerializeField] GameObject chessPiecePrefab;
     [Header("Board References")]
@@ -56,6 +60,11 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
     [SerializeField] private Image highlightPrefab; // A simple UI Image with a semi-transparent yellow color
     private GameObject fromHighlightInstance;
     private GameObject toHighlightInstance;
+    [Header("Centipawn Meter")]
+    [SerializeField] private Slider cpSlider;
+    [SerializeField] private TMP_Text cpLabel;
+    [SerializeField] private int cpMax = 1000; // centipawn value that maps to full slider
+    [SerializeField] private float cpAnimDuration = 0.5f;
 
     [Header("Bot & Game Settings")]
     public string stockfishPath = "StreamingAssets/stockfish.exe";
@@ -80,6 +89,12 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
     private PieceColor? enPassantAvailableFor = null;
     // Last special message set by ExecuteMoveOnBoard (promotion/en-passant) so callers can avoid overwriting
     private string lastSpecialMessage = null;
+    // Stockfish evaluation helper state
+    private Action<int?, string> pendingEvalCallback = null;
+    private int? currentEvalScore = null; // in centipawns, from white perspective
+    //private string currentEvalBestMove = null;
+    private readonly object evalLock = new object();
+    private bool evalInProgress => pendingEvalCallback != null;
 
     private void Start()
     {
@@ -110,6 +125,7 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
         {
             OnChatReceived("LocalPlayer", inputField.text);
             inputField.text = "";
+            inputField.ActivateInputField();
         }
 
         // Execute any actions enqueued by background threads
@@ -245,41 +261,14 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
             // 3. Validate move legality
             if (IsValidMove(fromSquare, toSquare, PieceColor.White))
             {
-                // LEGAL MOVE
+                // LEGAL MOVE: set processing flags and handle move with evaluation (async)
                 isProcessingTurn = true;
                 isWhiteTurn = false;
-
-                ExecuteMoveOnBoard(fromSquare, toSquare, promotion);
-                // After executing player's move, check if Black is in check or checkmate
-                bool blackInCheck = IsKingInCheck(PieceColor.Black);
-                if (blackInCheck)
-                {
-                    if (!HasAnyLegalMove(PieceColor.Black))
-                    {
-                        // Checkmate by player
-                        playersMoveTMP.text = $"{userId} delivered checkmate!";
-                        AwardScore(userId, 1000);
-                        gameOver = true;
-                        isProcessingTurn = false;
-                        return; // do not trigger bot
-                    }
-                    else
-                    {
-                        playersMoveTMP.text = $"{userId} played and gave check.";
-                    }
-                }
-                playersMoveTMP.text = $"{userId} played {cleanMove}";
-                AwardScore(userId, 50); // Reward viewer for legal move
-
-                UnityEngine.Debug.Log($"[CHAT MOVE] {userId} played {cleanMove} ({fromSquare} -> {toSquare})");
-
-                // Trigger Stockfish Bot turn after delay
-                StartCoroutine(TriggerBotTurnRoutine());
+                HandlePlayerMoveWithEval(userId, cleanMove, fromSquare, toSquare, promotion);
             }
             else
             {
                 // ILLEGAL MOVE
-                playersMoveTMP.text = $"{userId} played {cleanMove} (illegal)";
                 ApplyPenalty(userId, cleanMove);
             }
         }
@@ -291,11 +280,12 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
             leaderboard[userId] = new UserStats { Username = userId, Score = 0 };
 
         var user = leaderboard[userId];
-        user.Score += illegalMovePenalty; // (-20 pts)
         user.IllegalAttempts++;
 
         UnityEngine.Debug.Log($"[PENALTY] {userId} tried illegal move '{attemptedMove}'! ({illegalMovePenalty} pts)");
         playersMoveTMP.text = $"{userId} played {attemptedMove} (illegal)";
+        // Use AwardScore so local and global leaderboards stay in sync
+        AwardScore(userId, illegalMovePenalty);
     }
 
     private void AwardScore(string userId, int amount)
@@ -304,6 +294,23 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
             leaderboard[userId] = new UserStats { Username = userId, Score = 0 };
 
         leaderboard[userId].Score += amount;
+        // Also update the shared leaderboard UI
+        if (LeaderboardManager.Instance != null)
+            LeaderboardManager.Instance.AddScore(userId, amount);
+    }
+
+    private void SetPlayerMoveMessage(string userId, string cleanMove, int reward, string label = null)
+    {
+        if (!string.IsNullOrEmpty(lastSpecialMessage))
+        {
+            playersMoveTMP.text = lastSpecialMessage + (label != null ? $" ({label})" : "");
+            UnityEngine.Debug.Log(lastSpecialMessage + (label != null ? $" ({label})" : ""));
+        }
+        else
+        {
+            playersMoveTMP.text = $"{userId} played {cleanMove} (+{reward} points)" + (label != null ? $" ({label})" : "");
+            UnityEngine.Debug.Log($"{userId} played {cleanMove} (+{reward} points)" + (label != null ? $" ({label})" : ""));
+        }
     }
     #endregion
     #region Move Execution & Validation
@@ -321,14 +328,24 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
         int toRank = to / 8;
         PieceType originalType = movingPiece.Type;
 
-        // If an en-passant opportunity existed for the mover color, it expires after they move
-        if (enPassantAvailableFor != null && movingPiece != null && movingPiece.Color == enPassantAvailableFor)
+        // Handle en-passant capture: if moving pawn moves to the en-passant target square and
+        // the en-passant is available for this color, remove the pawn that performed the double-step
+        if (originalType == PieceType.Pawn && enPassantTarget.HasValue && to == enPassantTarget.Value &&
+            enPassantAvailableFor == movingPiece.Color)
         {
-            enPassantAvailableFor = null;
-            enPassantTarget = null;
+            int capturedSquare = enPassantTarget.Value + (movingPiece.Color == PieceColor.Black ? 8 : -8);
+            if (capturedSquare >= 0 && capturedSquare < 64 && board[capturedSquare] != null && board[capturedSquare].Type == PieceType.Pawn)
+            {
+                var cap = board[capturedSquare];
+                if (cap.PieceObject != null) Destroy(cap.PieceObject);
+                board[capturedSquare] = null;
+                // indicate capture happened
+                lastSpecialMessage = $"En-passant capture on {IndexToSquareName(capturedSquare)}";
+                if (playersMoveTMP != null) playersMoveTMP.text = lastSpecialMessage;
+            }
         }
 
-        // Handle capture
+        // Handle normal capture (target square occupant)
         if (targetPiece != null && targetPiece.PieceObject != null)
         {
             Destroy(targetPiece.PieceObject);
@@ -384,15 +401,42 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
         board[to] = movingPiece;
         board[from] = null;
 
-        // Handle pawn double-step -> en-passant opportunity for the opponent
+        // Handle pawn double-step -> en-passant opportunity for the opponent BUT only if opponent has an adjacent pawn that can capture
         if (originalType == PieceType.Pawn && Mathf.Abs(toRank - fromRank) == 2)
         {
-            enPassantTarget = (from + to) / 2;
-            enPassantAvailableFor = (movingPiece.Color == PieceColor.White) ? PieceColor.Black : PieceColor.White;
-            if (playersMoveTMP != null)
+            int intermediate = (from + to) / 2;
+            PieceColor opp = (movingPiece.Color == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+            bool opponentHasAdjacentPawn = false;
+            // check adjacent files on the landing rank for opponent pawns
+            int leftFile = toFile - 1;
+            int rightFile = toFile + 1;
+            if (leftFile >= 0)
             {
-                lastSpecialMessage = $"En-passant available on {(enPassantTarget.Value)} for {enPassantAvailableFor}";
-                playersMoveTMP.text = lastSpecialMessage;
+                int idx = toRank * 8 + leftFile;
+                if (board[idx] != null && board[idx].Type == PieceType.Pawn && board[idx].Color == opp)
+                    opponentHasAdjacentPawn = true;
+            }
+            if (!opponentHasAdjacentPawn && rightFile < 8)
+            {
+                int idx = toRank * 8 + rightFile;
+                if (board[idx] != null && board[idx].Type == PieceType.Pawn && board[idx].Color == opp)
+                    opponentHasAdjacentPawn = true;
+            }
+
+            if (opponentHasAdjacentPawn)
+            {
+                enPassantTarget = intermediate;
+                enPassantAvailableFor = opp;
+                if (playersMoveTMP != null)
+                {
+                    lastSpecialMessage = $"En-passant available on {IndexToSquareName(enPassantTarget.Value)} for {enPassantAvailableFor}";
+                    playersMoveTMP.text = lastSpecialMessage;
+                }
+            }
+            else
+            {
+                enPassantTarget = null;
+                enPassantAvailableFor = null;
             }
         }
 
@@ -409,6 +453,13 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
                 lastSpecialMessage = $"Pawn promoted to {promoteTo}";
                 playersMoveTMP.text = lastSpecialMessage;
             }
+        }
+
+        // After this move, if the side that could capture en-passant has just moved, the opportunity expires
+        if (enPassantAvailableFor != null && movingPiece != null && movingPiece.Color == enPassantAvailableFor)
+        {
+            enPassantAvailableFor = null;
+            enPassantTarget = null;
         }
     }
 
@@ -753,6 +804,13 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
         return rank * 8 + file;
     }
 
+    private string IndexToSquareName(int index)
+    {
+        int file = index % 8;
+        int rank = index / 8;
+        return $"{(char)('a' + file)}{rank + 1}";
+    }
+
     private string GenerateBoardFEN()
     {
         // Builds a FEN string based on current internal board state
@@ -1067,24 +1125,83 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
             {
                 if (string.IsNullOrEmpty(args.Data)) return;
 
+                // Parse 'info' score lines for evaluation callbacks
+                if (args.Data.StartsWith("info"))
+                {
+                    // Example: info depth 20 score cp 34 ...
+                    try
+                    {
+                        var mCp = Regex.Match(args.Data, @"score cp (-?\d+)");
+                        if (mCp.Success)
+                        {
+                            int val = int.Parse(mCp.Groups[1].Value);
+                            lock (evalLock) { currentEvalScore = val; }
+                        }
+                        var mMate = Regex.Match(args.Data, @"score mate (-?\d+)");
+                        if (mMate.Success)
+                        {
+                            int mate = int.Parse(mMate.Groups[1].Value);
+                            // represent mate as very large cp sign-aware
+                            int val = mate > 0 ? 100000 - mate : -100000 - mate;
+                            lock (evalLock) { currentEvalScore = val; }
+                        }
+                    }
+                    catch { }
+                }
+
                 if (args.Data.StartsWith("bestmove"))
                 {
                     string bestMove = args.Data.Split(' ')[1]; // e.g., "e7e5"
 
-                    // Dispatch execution back to main thread
-                    lock (mainThreadActions)
+                    // If an evaluation request is pending, deliver eval result instead of treating as a bot move
+                    bool handledByEval = false;
+                    lock (evalLock)
                     {
-                        mainThreadActions.Enqueue(() =>
+                        if (pendingEvalCallback != null)
                         {
-                            try
+                            int? score = currentEvalScore;
+                            string bm = bestMove;
+                            Action<int?, string> cb = pendingEvalCallback;
+                            // enqueue callback on main thread
+                            lock (mainThreadActions)
                             {
-                                OnBotMoveReceived(bestMove);
+                                mainThreadActions.Enqueue(() =>
+                                {
+                                    try
+                                    {
+                                        cb?.Invoke(score, bm);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        UnityEngine.Debug.LogError($"Error in eval callback: {ex}");
+                                    }
+                                });
                             }
-                            catch (Exception ex)
+                            // clear pending eval state
+                            pendingEvalCallback = null;
+                            currentEvalScore = null;
+                            //currentEvalBestMove = null;
+                            handledByEval = true;
+                        }
+                    }
+
+                    if (!handledByEval)
+                    {
+                        // Dispatch execution back to main thread
+                        lock (mainThreadActions)
+                        {
+                            mainThreadActions.Enqueue(() =>
                             {
-                                UnityEngine.Debug.LogError($"Error handling bot move: {ex}");
-                            }
-                        });
+                                try
+                                {
+                                    OnBotMoveReceived(bestMove);
+                                }
+                                catch (Exception ex)
+                                {
+                                    UnityEngine.Debug.LogError($"Error handling bot move: {ex}");
+                                }
+                            });
+                        }
                     }
                 }
             };
@@ -1109,6 +1226,192 @@ public class ChessGameManager : MonoBehaviour, IChatReceiver
         string currentFEN = GenerateBoardFEN();
         stockfishProcess.StandardInput.WriteLine($"position fen {currentFEN}");
         stockfishProcess.StandardInput.WriteLine("go movetime 1000"); // 1 second search
+    }
+
+    // Request an evaluation of the current board position from Stockfish.
+    // Calls callback(scoreInCentipawns, bestMove) on the main thread when ready.
+    private bool RequestStockfishEvaluation(Action<int?, string> callback, int movetime = 250)
+    {
+        if (stockfishProcess == null || stockfishProcess.HasExited || callback == null) return false;
+        lock (evalLock)
+        {
+            if (pendingEvalCallback != null) return false; // already one pending
+            pendingEvalCallback = callback;
+            currentEvalScore = null;
+            //currentEvalBestMove = null;
+        }
+
+        string fen = GenerateBoardFEN();
+        try
+        {
+            stockfishProcess.StandardInput.WriteLine($"position fen {fen}");
+            stockfishProcess.StandardInput.WriteLine($"go movetime {movetime}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            UnityEngine.Debug.LogError($"Failed to send eval to Stockfish: {ex}");
+            lock (evalLock) { pendingEvalCallback = null; }
+            return false;
+        }
+    }
+    // Compute material balance (white material - black material) using piece values
+    private int ComputeMaterialBalance()
+    {
+        int score = 0;
+        for (int i = 0; i < 64; i++)
+        {
+            var p = board[i];
+            if (p == null) continue;
+            int val = p.Type switch
+            {
+                PieceType.Pawn => 1,
+                PieceType.Knight => 3,
+                PieceType.Bishop => 3,
+                PieceType.Rook => 5,
+                PieceType.Queen => 9,
+                PieceType.King => 0,
+                _ => 0
+            };
+            score += (p.Color == PieceColor.White) ? val : -val;
+        }
+        return score;
+    }
+
+    private void UpdateCPLossMeter(int? swing)
+    {
+        if (cpSlider == null) return;
+
+        // If no evaluation, set neutral position (center) and clear label
+        if (!swing.HasValue)
+        {
+            cpSlider.value = 0.5f;
+            if (cpLabel != null) cpLabel.text = string.Empty;
+            return;
+        }
+
+        // swing: positive = better for White, negative = better for Black
+        int s = swing.Value;
+        // Map swing to slider centered at 0.5: swing == +cpMax -> 1.0, swing == -cpMax -> 0.0
+        float normalized = cpMax > 0 ? Mathf.Clamp((float)s / (float)cpMax / 2f, -0.5f, 0.5f) : 0f;
+        float t = 0.5f + normalized;
+
+        // Animate slider to new value
+        cpSlider.DOKill();
+        cpSlider.DOValue(t, cpAnimDuration).SetEase(Ease.OutCubic);
+
+        if (cpLabel != null)
+        {
+            if (s == 0) cpLabel.text = "Even";
+            else if (s > 0) cpLabel.text = $"Black +{s} cp";
+            else cpLabel.text = $"White +{Math.Abs(s)} cp";
+        }
+    }
+
+    private void HandlePlayerMoveWithEval(string userId, string cleanMove, int fromSquare, int toSquare, PieceType? promotion)
+    {
+        // If we cannot contact Stockfish or an eval is already in progress, fall back to immediate processing
+        if (stockfishProcess == null || stockfishProcess.HasExited || evalInProgress == true)
+        {
+            ExecuteMoveOnBoard(fromSquare, toSquare, promotion);
+            int reward = 50;
+            SetPlayerMoveMessage(userId, cleanMove, reward, null);
+            AwardScore(userId, reward);
+            StartCoroutine(TriggerBotTurnRoutine());
+            return;
+        }
+
+        // Step 1: get pre-move evaluation (score, bestmove)
+        bool requested = RequestStockfishEvaluation((preScore, preBestMove) =>
+        {
+            // Run on main thread
+            // Compute material balance before executing the visual move
+            int preMaterial = ComputeMaterialBalance();
+
+            // Execute the player's move on visual board
+            ExecuteMoveOnBoard(fromSquare, toSquare, promotion);
+
+            // Step 2: get post-move evaluation
+            bool requested2 = RequestStockfishEvaluation((postScore, postBestMove) =>
+            {
+                // Compute swing from white perspective (centipawn eval)
+                int pre = preScore ?? 0;
+                int post = postScore ?? 0;
+                int swing = post - pre; // positive = better for white after move
+
+                // Update centipawn loss meter (show magnitude of loss for White)
+                UpdateCPLossMeter(swing);
+
+                // Compute material swing (simple piece values) after the move
+                int postMaterial = ComputeMaterialBalance();
+                int materialSwing = postMaterial - preMaterial; // positive = white gained material
+
+                // Determine label, favoring material losses as immediate mistakes/blunders
+                string label = null;
+
+                // Large material losses override engine-eval-based labels
+                // materialSwing measured in pawn units: -9 = lost queen, -5 = lost rook, -3 = lost minor piece
+                if (materialSwing <= -9) label = "blunder";
+                else if (materialSwing <= -3) label = "mistake";
+                else
+                {
+                    // Build player's UCI string to compare against engine's bestmove
+                    string playerUci = IndexToSquareName(fromSquare) + IndexToSquareName(toSquare);
+                    if (promotion != null)
+                        playerUci += char.ToLower(GetPieceChar(promotion.Value));
+                    // If player played engine's suggested best move before they moved
+                    if (!string.IsNullOrEmpty(preBestMove) && string.Equals(preBestMove, playerUci, StringComparison.OrdinalIgnoreCase))
+                    {
+                        label = "bookmove";
+                    }
+                    else if (swing <= -300) label = "blunder";
+                    else if (swing <= -100) label = "mistake";
+                    else if (swing >= 150) label = "great move";
+                }
+
+                int reward = 50;
+                // Prefer special message (promotion/en-passant). Append label if present
+                SetPlayerMoveMessage(userId, cleanMove, reward, label);
+                AwardScore(userId, reward);
+
+                // After performing the move, check for check/checkmate etc.
+                bool blackInCheck = IsKingInCheck(PieceColor.Black);
+                if (blackInCheck && !HasAnyLegalMove(PieceColor.Black))
+                {
+                    playersMoveTMP.text = $"{userId} delivered checkmate!";
+                    AwardScore(userId, 1000);
+                    gameOver = true;
+                    isProcessingTurn = false;
+                    return;
+                }
+
+                // Trigger Stockfish Bot turn after delay
+                StartCoroutine(TriggerBotTurnRoutine());
+            });
+
+            if (!requested2)
+            {
+                // fallback: no post-eval available
+                int reward = 50;
+                SetPlayerMoveMessage(userId, cleanMove, reward, null);
+                AwardScore(userId, reward);
+                // clear CP meter when no eval
+                UpdateCPLossMeter(null);
+                StartCoroutine(TriggerBotTurnRoutine());
+            }
+        });
+
+        if (!requested)
+        {
+            // fallback immediate
+            ExecuteMoveOnBoard(fromSquare, toSquare, promotion);
+            int reward = 50;
+            SetPlayerMoveMessage(userId, cleanMove, reward, null);
+            AwardScore(userId, reward);
+            // clear CP meter when no eval
+            UpdateCPLossMeter(null);
+            StartCoroutine(TriggerBotTurnRoutine());
+        }
     }
 
     private void OnBotMoveReceived(string uciMove)
