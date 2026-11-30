@@ -8,8 +8,8 @@ using UnityEngine.UI;
 
 public class NagaraManager : MonoBehaviour, IChatReceiver
 {
-
-    public RectTransform sliderParent;
+    [SerializeField] private Transform spawnPoint;
+    [SerializeField] private GameObject playerCirclePrefabs;
     public CountryDictionary countryDictionary;
     [SerializeField] private TMP_InputField inputField;
     [SerializeField] private Sprite meSprite;
@@ -17,7 +17,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
     [SerializeField] private TMP_Text feedBackTMP;
     [SerializeField] private TMP_Text winnerNameTMP;
     [SerializeField] private TMP_Text titleTMP;
-    [SerializeField] private List<PlayerUI> playerSlider;
+    [SerializeField] private List<PlayerUI> playerSprite;
     [SerializeField] private Image winnerIMG;
     [SerializeField] private GameObject winnerPanel;
     [SerializeField] private RectTransform winnerImgRect;
@@ -25,6 +25,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
     [SerializeField] private TMP_Text timerTMP;
     [SerializeField] private AudioSource winSFX;
     [SerializeField] private float roundDuration = 30f;
+    [SerializeField] private float circleScaleIncrease = 0.1f;
 
     private float timer;
     private bool roundActive = false;
@@ -97,7 +98,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
         // Clear internal player data (after destroying UI)
         userGuesses.Clear();
         userToUI.Clear();
-        playerSlider.Clear();
+        playerSprite.Clear();
     }
 
     private void ShuffleLetters()
@@ -122,9 +123,13 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
 
     public void ClearBoard()
     {
-        // Destroy all existing rows
-        for (int i = sliderParent.childCount - 1; i >= 0; i--)
-            Destroy(sliderParent.GetChild(i).gameObject);
+        foreach (PlayerUI ui in playerSprite)
+        {
+            if (ui != null)
+                Destroy(ui.gameObject);
+        }
+
+        playerSprite.Clear();
     }
     public void OnInputSubmitted(string userInput)
     {
@@ -201,78 +206,62 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
             currentSprite = userSprite;
             yield return null; // wait until sprite is cached
         }
-        PlayerUI ui;
 
         // Create UI for new player
         if (!userToUI.ContainsKey(user))
         {
-            GameObject sliderGO = Instantiate(sliderPrefab, sliderParent);
-            ui = sliderGO.GetComponent<PlayerUI>();
+            GameObject circleObject = Instantiate(playerCirclePrefabs, spawnPoint);
+            PlayerUI ui = circleObject.GetComponentInChildren<PlayerUI>(true);
 
+            if (ui == null)
+            {
+                Destroy(circleObject);
+                yield break;
+            }
+
+            ui.spriteImage = currentSprite;
+            //ui.playerTMP.text = user;
             userToUI[user] = ui;
-            playerSlider.Add(ui);
-
-            ui.backgroundImage.color = Random.ColorHSV(0f, 1f, 0.4f, 0.7f, 0.9f, 1f);
-            ui.handleImage.sprite = currentSprite;
-            ui.handleImage.preserveAspect = true;
-            ui.playerTMP.text = user;
+            playerSprite.Add(ui);
         }
         else
         {
-            ui = userToUI[user];
-            ui.handleImage.sprite = currentSprite;
-        }
+            PlayerUI ui = userToUI[user];
+            Transform circleTransform = ui.circleTransform != null
+                ? ui.circleTransform
+                : ui.transform;
 
-        // Increase value
-        float increase = 3f / roundDuration;
-        float newValue = ui.slider.value + increase;
-
-        ui.slider
-            .DOValue(newValue, 0.35f)
-            .SetEase(Ease.OutBack)
-            .OnComplete(SortPlayerSliders);
-
-        feedBackTMP.text = $"{user} guessed '{guess.ToUpper()}'";
-    }
-
-    void SortPlayerSliders()
-    {
-        // Sort list by highest slider value
-        playerSlider.Sort((a, b) => b.slider.value.CompareTo(a.slider.value));
-
-        // Apply new order to UI hierarchy
-        for (int i = 0; i < playerSlider.Count; i++)
-        {
-            playerSlider[i].transform.SetSiblingIndex(i);
+            circleTransform.localScale *= 1f + circleScaleIncrease;
         }
     }
+
+
     IEnumerator IEShowWinner()
     {
         roundActive = false;
         inputActive = false;
         timerTMP.text = "0";
 
-        if (playerSlider.Count == 0)
+        if (playerSprite.Count == 0)
         {
             winnerIMG.sprite = meSprite;
             winnerNameTMP.text = "No winners!";
         }
         else
         {
-            float highest = -1f;
-            PlayerUI winner = null;
+            PlayerUI winner = playerSprite
+                .Where(ui => ui != null)
+                .OrderByDescending(ui => ui.circleTransform != null
+                    ? ui.circleTransform.localScale.x
+                    : ui.transform.localScale.x)
+                .FirstOrDefault();
 
-            foreach (var p in playerSlider)
-            {
-                if (p.slider.value > highest)
-                {
-                    highest = p.slider.value;
-                    winner = p;
-                }
-            }
-            LeaderboardManager.Instance.AddScore(winner.playerTMP.text, 1);
-            winnerNameTMP.text = $"{winner.playerTMP.text} Wins!";
-            winnerIMG.sprite = winner.handleImage.sprite;
+            if (winner == null)
+                yield break;
+
+            LeaderboardManager.Instance.AddScore(winner.spriteImage.name, 1);
+            winnerNameTMP.text = $"{winner.spriteImage.name} Wins!";
+            winnerIMG.sprite = winner.spriteImage;
             winnerIMG.preserveAspect = true;
         }
         winnerPanel.SetActive(true);
