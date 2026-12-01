@@ -5,6 +5,6 @@ using UnityEngine.UI;
 public class PlayerUI : MonoBehaviour
 {
     public Transform circleTransform;
-    public Sprite spriteImage; // <-- user profile image goes here
+    public SpriteRenderer spriteImage; // <-- user profile image goes here
     public TMP_Text playerTMP;
 }
