@@ -8,34 +8,53 @@ using UnityEngine.UI;
 
 public class NagaraManager : MonoBehaviour, IChatReceiver
 {
+    [Header("Round Setup")]
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject playerCirclePrefabs;
     public CountryDictionary countryDictionary;
+
+    [Header("Player Input")]
     [SerializeField] private TMP_InputField inputField;
     [SerializeField] private Sprite meSprite;
+
+    [Header("Round UI")]
     [SerializeField] private TMP_Text answerTMP;
     [SerializeField] private TMP_Text feedBackTMP;
-    [SerializeField] private TMP_Text winnerNameTMP;
     [SerializeField] private TMP_Text titleTMP;
+    [SerializeField] private TMP_Text timerTMP;
+
+    [Header("Player UI")]
     [SerializeField] private List<PlayerUI> playerSprite;
+
+    [Header("Winner UI")]
+    [SerializeField] private TMP_Text winnerNameTMP;
     [SerializeField] private Image winnerIMG;
     [SerializeField] private GameObject winnerPanel;
     [SerializeField] private RectTransform winnerImgRect;
+
+    [Header("UI Prefabs")]
     [SerializeField] private GameObject sliderPrefab;
-    [SerializeField] private TMP_Text timerTMP;
+
+    [Header("Audio")]
     [SerializeField] private AudioSource winSFX;
+
+    [Header("Round Settings")]
     [SerializeField] private float roundDuration = 30f;
     [SerializeField] private float circleScaleIncrease = 0.1f;
     [SerializeField] private float horizontalImpulse = 2f;
 
+    // Runtime round state
     private float timer;
     private bool roundActive = false;
     private bool inputActive;
     private List<string> answer;
+
+    // Runtime player and guess tracking
     private Queue<(string guess, string user)> guessQueue = new Queue<(string, string)>();
     private Dictionary<string, PlayerUI> userToUI = new Dictionary<string, PlayerUI>();
     private Dictionary<string, HashSet<string>> userGuesses = new Dictionary<string, HashSet<string>>();
     private List<char> shuffledLetters = new List<char>();
+
     void Start()
     {
         StartNewRound();

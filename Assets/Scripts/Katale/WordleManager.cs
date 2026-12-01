@@ -7,29 +7,43 @@ using UnityEngine.UI;
 
 public class WordleManager : MonoBehaviour, IChatReceiver
 {
+    [Header("Dictionary and Input")]
     public MalayDictionary dict;
     public TMP_InputField inputField;
+
+    [Header("Board Setup")]
     public RectTransform rowParent;
     public GameObject tilePrefab;
+
+    [Header("Player Profile")]
     public Sprite meSprite;
+
+    [Header("Audio")]
     [SerializeField] private AudioSource swooshSFX;
     [SerializeField] private AudioSource popSFX;
     [SerializeField] private AudioSource winSFX;
+
+    [Header("Round UI")]
     [SerializeField] private TMP_Text answerTMP;
     [SerializeField] private TMP_Text feedBackTMP;
+
+    [Header("Winner UI")]
     [SerializeField] private TMP_Text winnerNameTMP;
     [SerializeField] private TMP_Text winnerWordTMP;
     [SerializeField] private TMP_Text winnerDefTMP;
     [SerializeField] private GameObject winnerPanel;
     [SerializeField] private RectTransform winnerImgRect;
     [SerializeField] private Image winnerIMG;
+
+    [Header("Keyboard UI")]
     [SerializeField] private Image[] keyboardIMGs;
 
-
+    // Runtime round state
     private bool inputActive;
     private string answer;
     private int row = 0;
 
+    // Runtime guess tracking
     private Queue<(string guess, string user)> guessQueue = new Queue<(string, string)>();
 
     void Start()

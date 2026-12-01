@@ -10,12 +10,16 @@ using Random = UnityEngine.Random;
 
 public class SudokuManager : MonoBehaviour, IChatReceiver
 {
+    [Header("Sudoku Board")]
     [SerializeField] private GameObject cellPrefab;
     [SerializeField] private Transform gridParent;
     [SerializeField] private SudokuCell[,] cells = new SudokuCell[9, 9];
+
+    [Header("Completion UI")]
     [SerializeField] private GameObject completionPanel;
     [SerializeField] private TMP_Text feedbackText;
 
+    [Header("Leaderboard Medal Text")]
     [SerializeField] private TMP_Text goldPlayerScore;
     [SerializeField] private TMP_Text goldPlayerNameTMP;
     [SerializeField] private TMP_Text silverPlayerScore;
@@ -23,25 +27,31 @@ public class SudokuManager : MonoBehaviour, IChatReceiver
     [SerializeField] private TMP_Text bronzePlayerScore;
     [SerializeField] private TMP_Text bronzePlayerNameTMP;
 
+    [Header("Leaderboard Medal Images")]
     [SerializeField] private Image goldPlayerImage;
     [SerializeField] private Image silverPlayerImage;
     [SerializeField] private Image bronzePlayerImage;
 
+    [Header("Leaderboard Medal Layout")]
     [SerializeField] private RectTransform goldRect;
     [SerializeField] private RectTransform silverRect;
     [SerializeField] private RectTransform bronzeRect;
 
+    [Header("Completion Effects")]
     [SerializeField] private GameObject confettiGameObject;
     [SerializeField] private RectTransform leaderboardPanel;
 
+    [Header("Audio")]
     [SerializeField] private AudioSource correctSound;
     [SerializeField] private AudioSource wrongSound;
     [SerializeField] private AudioSource applauseSound;
 
+    [Header("Puzzle Settings")]
     [SerializeField] private int difficultyLevel = 40;
+
+    // Runtime puzzle state
     private readonly string userNames;
     private readonly string comment;
-
     int[,] puzzle = new int[9, 9];
     int[,] solution = new int[9, 9];
 
