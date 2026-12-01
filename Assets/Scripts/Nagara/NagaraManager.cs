@@ -36,6 +36,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
     [SerializeField] private GameObject sliderPrefab;
 
     [Header("Audio")]
+    [SerializeField] private AudioSource popSFX;
     [SerializeField] private AudioSource winSFX;
 
     [Header("Round Settings")]
@@ -94,8 +95,6 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
     {
         StopAllCoroutines();
 
-        // Destroy UI of previous round
-        ClearBoard();
 
         // Reset internal round state
         winnerPanel.SetActive(false);
@@ -228,6 +227,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
         }
 
         // Create UI for new player
+        PlayerUI ui;
         if (!userToUI.ContainsKey(user))
         {
             GameObject circleObject = Instantiate(playerCirclePrefabs, spawnPoint);
@@ -236,7 +236,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
                 Vector2.right * Random.Range(-horizontalImpulse, horizontalImpulse),
                 ForceMode2D.Impulse);
 
-            PlayerUI ui = circleObject.GetComponentInChildren<PlayerUI>(true);
+            ui = circleObject.GetComponentInChildren<PlayerUI>(true);
 
             if (ui == null)
             {
@@ -251,7 +251,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
         }
         else
         {
-            PlayerUI ui = userToUI[user];
+            ui = userToUI[user];
             Transform circleTransform = ui.circleTransform != null
                 ? ui.circleTransform
                 : ui.transform;
@@ -262,7 +262,18 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
                 0.3f)
                 .SetEase(Ease.OutBack);
         }
+        popSFX.Play();
+        BlinkSprite(ui.spriteImage);
         feedBackTMP.text = $"{user} guessed '{guess.ToUpper()}'!";
+    }
+
+    private void BlinkSprite(SpriteRenderer sprite)
+    {
+        if (sprite == null)
+            return;
+
+        sprite.DOKill();
+        sprite.DOFade(0f, 0.12f).SetLoops(6, LoopType.Yoyo);
     }
 
 
@@ -289,11 +300,13 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
             if (winner == null)
                 yield break;
 
-            LeaderboardManager.Instance.AddScore(winner.spriteImage.name, 1);
+            LeaderboardManager.Instance.AddScore(winner.playerTMP.text, 1);
             winnerNameTMP.text = $"{winner.playerTMP.text} Wins!";
             winnerIMG.sprite = winner.spriteImage.sprite;
             winnerIMG.preserveAspect = true;
         }
+        // Destroy UI of previous round
+        ClearBoard();
         winnerPanel.SetActive(true);
         PlayWinnerSequence();
         yield return new WaitForSeconds(3f);
