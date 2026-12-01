@@ -243,6 +243,7 @@ public class NagaraManager : MonoBehaviour, IChatReceiver
                 0.3f)
                 .SetEase(Ease.OutBack);
         }
+        feedBackTMP.text = $"{user} guessed '{guess.ToUpper()}'!";
     }
 
 
